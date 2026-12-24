@@ -1,0 +1,5 @@
+.firebase/
+*.log
+.DS_Store
+*serviceAccount*.json
+firestore.rules

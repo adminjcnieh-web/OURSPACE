@@ -1,0 +1,30 @@
+/* Tablet / laptop kecil: panel info disembunyikan */
+@media (max-width: 1150px) {
+  #app { grid-template-columns: 72px 270px minmax(0, 1fr); }
+  #info { display: none; }
+}
+
+/* HP: navigasi bawah, daftar percakapan sebagai beranda, chat fullscreen */
+@media (max-width: 800px) {
+  #app { display: flex; flex-direction: column; gap: 0; padding: 0; }
+  #info { display: none; }
+  .rail { order: 3; flex-direction: row; justify-content: space-around; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
+  .rail button { flex: 1; padding: 6px 0; }
+  .rail .badge { right: 18%; }
+  #list, main { flex: 1; min-height: 0; border: 0; border-radius: 0; }
+  #list { display: none; padding-top: calc(14px + env(safe-area-inset-top)); }
+  .page-head { padding-top: calc(16px + env(safe-area-inset-top)); }
+  body[data-view="chat"]:not(.chat-open) #list { display: block; }
+  body[data-view="chat"]:not(.chat-open) main { display: none; }
+  body.chat-open .rail { display: none; }
+  .back { display: inline-grid; }
+  .chat-head { gap: 4px; padding: calc(8px + env(safe-area-inset-top)) 6px 8px; }
+  .msg { max-width: 88%; }
+  .more { display: none; }
+  .msg:focus .more { display: block; opacity: 1; }
+  .bubble { -webkit-user-select: none; user-select: none; }
+  .backdrop { place-items: end center; padding: 0; }
+  .modal, .modal.wide { width: 100%; border-radius: 26px 26px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+  .gallery-grid { grid-template-columns: repeat(3, 1fr); }
+  .nav { display: none; }
+}
