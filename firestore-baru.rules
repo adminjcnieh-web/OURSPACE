@@ -1,0 +1,198 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Room sudah berisi dua anggota, jadi akses ditentukan oleh keanggotaan (tanpa daftar email).
+    function allowed() { return request.auth != null; }
+    function room() { return get(/databases/$(database)/documents/rooms/main).data; }
+    function member() {
+      return allowed()
+        && exists(/databases/$(database)/documents/rooms/main)
+        && request.auth.uid in room().memberIds;
+    }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function mine() { return resource.data.from == request.auth.uid; }
+    function createdByMe() { return request.resource.data.from == request.auth.uid; }
+
+    match /users/{uid} {
+      allow read: if allowed() && (request.auth.uid == uid || member());
+      allow create, update: if allowed() && request.auth.uid == uid
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && request.resource.data.photo is string && request.resource.data.photo.size() < 200000;
+    }
+
+    match /rooms/{roomId} {
+      allow read: if member() && roomId == 'main';
+
+      allow create: if false;
+
+      allow update: if roomId == 'main' && (
+        // pasangan bergabung: hanya jika baru ada 1 anggota dan kodenya benar
+        (allowed()
+          && resource.data.memberIds.size() == 1
+          && !(request.auth.uid in resource.data.memberIds)
+          && request.resource.data.memberIds.size() == 2
+          && request.resource.data.memberIds[0] == resource.data.memberIds[0]
+          && request.resource.data.memberIds[1] == request.auth.uid
+          && request.resource.data.joinCode == resource.data.inviteCode
+          && request.time < resource.data.inviteExpires
+          && changed().hasOnly(['memberIds', 'joinCode']))
+        // buat ulang kode undangan sebelum pasangan bergabung
+        || (member() && resource.data.memberIds.size() == 1 && changed().hasOnly(['inviteCode', 'inviteExpires']))
+        // pengaturan bersama
+        || (member() && changed().hasOnly(['anniversary']))
+      );
+      allow delete: if false;
+
+      match /messages/{id} {
+        allow read: if member();
+        allow create: if member() && createdByMe()
+          && request.resource.data.text is string && request.resource.data.text.size() <= 4000
+          && request.resource.data.type in ['text', 'media', 'voice'];
+        allow update: if member() && (
+          (mine() && changed().hasOnly(['text', 'editedAt', 'deleted', 'pinned', 'replyTo', 'media', 'voice', 'reactions', 'favBy'])
+            && request.resource.data.text.size() <= 4000)
+          || (!mine() && changed().hasOnly(['deliveredAt', 'readAt', 'pinned', 'reactions', 'favBy']))
+        )
+        // setiap orang hanya boleh mengubah reaksi & favoritnya sendiri
+        && request.resource.data.reactions.diff(resource.data.reactions).affectedKeys().hasOnly([request.auth.uid])
+        && request.resource.data.favBy.toSet().difference(resource.data.favBy.toSet()).hasOnly([request.auth.uid])
+        && resource.data.favBy.toSet().difference(request.resource.data.favBy.toSet()).hasOnly([request.auth.uid]);
+        allow delete: if false; // penghapusan = soft delete
+      }
+
+      match /media/{id} {
+        allow read: if member();
+        allow create: if member() && createdByMe()
+          && request.resource.data.kind in ['image', 'video']
+          && request.resource.data.driveId is string
+          && request.resource.data.thumb.size() < 300000;
+        allow delete: if member() && mine();
+      }
+
+      match /stories/{id} {
+        allow read: if member();
+        allow create: if member() && createdByMe();
+        allow update: if member() && !mine() && changed().hasOnly(['seen']);
+        allow delete: if member() && mine();
+      }
+
+      // ruang kolaborasi: keduanya boleh mengubah dan menghapus
+      match /{shared}/{id} {
+        allow read, delete: if member() && shared in ['notes', 'events', 'music', 'memories'];
+        allow create: if member() && shared in ['notes', 'events', 'music', 'memories'] && createdByMe();
+        allow update: if member() && shared in ['notes', 'events', 'music', 'memories'] && !changed().hasAny(['from']);
+      }
+
+      match /games/{id} {
+        allow read, write: if member();
+      }
+
+      // ---------- OUR PET ----------
+      match /pet/{petId} {
+        function today() { return (request.time.toMillis() + 25200000) / 86400000; }
+        function now() { return request.resource.data; }
+        function reward(a) {
+          return {'feed': [5, 2, 10], 'drink': [3, 1, 10], 'bath': [6, 2, 60], 'pet': [2, 1, 1], 'play': [8, 3, 5],
+                  'sleep': [4, 1, 60], 'gift': [5, 0, 30], 'walk': [10, 4, 60], 'visit': [0, 0, 1], 'memory': [0, 0, 1]}[a];
+        }
+        function quest(q) {
+          return {'d_feed': ['feed', 2, 10, 8], 'd_play': ['play', 1, 10, 6], 'd_pet': ['pet', 3, 8, 5],
+                  'd_visit': ['visit', 1, 5, 3], 'd_memory': ['memory', 1, 5, 3],
+                  'w_feed': ['feed', 10, 30, 25], 'w_walk': ['walk', 3, 30, 20], 'w_bath': ['bath', 3, 25, 20]}[q];
+        }
+        function price(i) {
+          return {'fish': 10, 'cake': 20, 'ball': 15, 'yarn': 25, 'party': 30, 'crown': 80, 'bow': 25, 'glasses': 40}[i];
+        }
+        function statsOk() {
+          return now().stats.keys().hasOnly(['full', 'happy', 'energy', 'clean', 'love'])
+            && now().stats.full <= 100 && now().stats.happy <= 100 && now().stats.energy <= 100
+            && now().stats.clean <= 100 && now().stats.love <= 100;
+        }
+        function counted(field, stamp, value, a) {
+          return now()[stamp] == value && (resource.data[stamp] == value
+            ? now()[field].diff(resource.data[field]).affectedKeys().hasOnly([a])
+              && now()[field][a] == resource.data[field].get(a, 0) + 1
+            : now()[field].keys().hasOnly([a]) && now()[field][a] == 1);
+        }
+        function care(a) {
+          return changed().hasOnly(['stats', 'statsAt', 'last', 'cd', 'xp', 'coins', 'day', 'daily', 'claimed', 'week', 'weekly',
+                                    'weekClaimed', 'total', 'by', 'streak', 'streakDay', 'log'])
+            && now().cd[a] == request.time && now().statsAt == request.time
+            && now().cd.diff(resource.data.cd).affectedKeys().hasOnly([a])
+            && (!(a in resource.data.cd) || request.time > resource.data.cd[a] + duration.value(reward(a)[2], 'm'))
+            && now().xp == resource.data.xp + reward(a)[0]
+            && now().coins == resource.data.coins + reward(a)[1]
+            && counted('daily', 'day', today(), a)
+            && counted('weekly', 'week', (today() + 3) / 7, a)
+            && now().claimed == (resource.data.day == today() ? resource.data.claimed : [])
+            && now().weekClaimed == (resource.data.week == (today() + 3) / 7 ? resource.data.weekClaimed : [])
+            && now().streakDay == today()
+            && now().streak == (resource.data.streakDay == today() ? resource.data.streak
+                                : resource.data.streakDay == today() - 1 ? resource.data.streak + 1 : 1)
+            && statsOk() && now().log.size() <= 8;
+        }
+        function claim(q, list, progress, stamp, value) {
+          return changed().hasOnly([list, 'xp', 'coins', 'last'])
+            && resource.data[stamp] == value
+            && resource.data[progress].get(quest(q)[0], 0) >= quest(q)[1]
+            && !(q in resource.data[list])
+            && now()[list] == resource.data[list].concat([q])
+            && now().xp == resource.data.xp + quest(q)[2]
+            && now().coins == resource.data.coins + quest(q)[3];
+        }
+        function buy(i) {
+          return changed().hasOnly(['owned', 'coins', 'last'])
+            && !(i in resource.data.owned)
+            && now().owned == resource.data.owned.concat([i])
+            && now().coins == resource.data.coins - price(i)
+            && now().coins >= 0;
+        }
+        function dress() {
+          return changed().hasOnly(['wear'])
+            && now().wear.keys().hasOnly(['food', 'toy', 'hat', 'acc'])
+            && (now().wear.get('food', '') == '' || now().wear.food in resource.data.owned)
+            && (now().wear.get('toy', '') == '' || now().wear.toy in resource.data.owned)
+            && (now().wear.get('hat', '') == '' || now().wear.hat in resource.data.owned)
+            && (now().wear.get('acc', '') == '' || now().wear.acc in resource.data.owned);
+        }
+
+        allow read: if member();
+        allow create: if member() && petId == 'state' && now().xp == 0 && now().coins == 20
+          && now().owned.size() == 0 && now().claimed.size() == 0 && now().streak == 0
+          && now().total.size() == 0 && now().daily.size() == 0 && now().weekly.size() == 0
+          && now().name is string && now().name.size() <= 20;
+        allow update: if member() && (
+          dress()
+          || (now().last.by == request.auth.uid && now().last.at == request.time && (
+               (now().last.a in ['feed', 'drink', 'bath', 'pet', 'play', 'sleep', 'gift', 'walk', 'visit', 'memory'] && care(now().last.a))
+            || (now().last.a == 'claim' && now().last.q.matches('d_.*') && claim(now().last.q, 'claimed', 'daily', 'day', today()))
+            || (now().last.a == 'claim' && now().last.q.matches('w_.*') && claim(now().last.q, 'weekClaimed', 'weekly', 'week', (today() + 3) / 7))
+            || (now().last.a == 'buy' && buy(now().last.q))
+          ))
+        );
+      }
+
+      // ---------- OUR SKY ----------
+      match /stars/{starId} {
+        allow read: if member();
+        allow create: if member() && createdByMe() && request.resource.data.createdAt == request.time
+          && request.resource.data.title is string && request.resource.data.title.size() <= 80
+          && (starId.matches('auto_.*') ? request.resource.data.kind == 'auto' : request.resource.data.kind in ['gift', 'memory']);
+        allow update: if member() && changed().hasOnly(['notes'])
+          && request.resource.data.notes.diff(resource.data.notes).affectedKeys().hasOnly([request.auth.uid]);
+        allow delete: if member() && mine() && resource.data.kind != 'auto';
+      }
+
+      match /calls/{callId} {
+        allow read: if member();
+        allow create: if member() && createdByMe() && request.resource.data.status == 'ringing';
+        allow update: if member() && !changed().hasAny(['from', 'type', 'createdAt']);
+        match /{side}/{candidate} {
+          allow read: if member();
+          allow create: if member() && createdByMe() && side in ['callerCandidates', 'calleeCandidates'];
+        }
+      }
+    }
+  }
+}

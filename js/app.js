@@ -12,9 +12,11 @@ import { initStories } from './extras/stories.js';
 import { initShared, notesView, calendarView, musicView, memoriesView, showFavorites, anniversaryCard } from './extras/shared.js';
 import { gamesView } from './extras/games.js';
 import { initSettings, applyLook } from './extras/settings.js';
+import { initPet, doAction, pet } from './universe/pet.js';
+import { initSky } from './universe/sky.js';
 import { refreshPush } from './notifications/notifications.js';
 
-const NAV = [['chat', '💬', 'Chat'], ['gallery', '🖼️', 'Galeri'], ['calls', '📞', 'Panggilan'], ['more', '✨', 'Kita'], ['settings', '⚙️', 'Atur']];
+const NAV = [['chat', '💬', 'Chat'], ['pet', '🐾', 'Pet'], ['sky', '🌌', 'Sky'], ['gallery', '🖼️', 'Galeri'], ['calls', '📞', 'Panggilan'], ['more', '✨', 'Kita'], ['settings', '⚙️', 'Atur']];
 
 applyLook();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.warn);
@@ -53,6 +55,9 @@ function start() {
   initChat($('#view-chat'));
   initGallery($('#view-gallery'));
   initCalls($('#view-calls'));
+  initSky($('#view-sky'));
+  initPet($('#view-pet'));
+  on('view', (v) => { if (v === 'pet' && pet) doAction('visit', true); });
   initShared();
   buildMore($('#view-more'));
   initSettings($('#view-settings'));

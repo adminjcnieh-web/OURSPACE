@@ -63,9 +63,25 @@ async function shrink(file) {
   throw new Error('Foto terlalu besar.');
 }
 
+// Video dipotong-potong menjadi beberapa dokumen: "dbm:<id>:<jumlah potongan>".
+const VIDEO_MAX = 10 * 1024 * 1024;
+const partRef = (id, i) => ref('games', `${id}_${i}`);
+
+async function uploadVideo(blob, onProgress) {
+  if (blob.size > VIDEO_MAX) throw new Error('Video terlalu besar. Maksimal 10 MB, potong atau kompres dulu.');
+  const id = 'blob_' + doc(col('games')).id;
+  const count = Math.ceil(blob.size / DB_MAX);
+  for (let i = 0; i < count; i++) {
+    const bytes = new Uint8Array(await blob.slice(i * DB_MAX, (i + 1) * DB_MAX).arrayBuffer());
+    await setDoc(partRef(id, i), { data: Bytes.fromUint8Array(bytes), from: auth.currentUser.uid });
+    onProgress((i + 1) / count);
+  }
+  return `dbm:${id}:${count}`;
+}
+
 async function uploadToDb(blob, onProgress) {
   const kind = validate(blob);
-  if (kind === 'video') throw new Error('Video belum bisa di mode ini. Foto dan voice note bisa.');
+  if (kind === 'video') return uploadVideo(blob, onProgress);
   const data = kind === 'image' && blob.size > DB_MAX ? await shrink(blob) : blob;
   if (data.size > DB_MAX) throw new Error('Voice note terlalu panjang. Maksimal sekitar 1,5 menit.');
   const id = 'blob_' + doc(col('games')).id;
@@ -108,6 +124,19 @@ export function download(fileId, mime, onProgress = () => {}) {
     const key = `/_media/${fileId}`;
     const hit = await cache?.match(key);
     if (hit) return hit.blob();
+    if (fileId.startsWith('dbm:')) {
+      const [, id, count] = fileId.split(':');
+      const chunks = [];
+      for (let i = 0; i < Number(count); i++) {
+        const snap = await getDoc(partRef(id, i));
+        if (!snap.exists()) throw new Error('Berkas sudah dihapus.');
+        chunks.push(snap.data().data.toUint8Array());
+        onProgress((i + 1) / Number(count));
+      }
+      const video = new Blob(chunks, { type: mime });
+      await cache?.put(key, new Response(video)).catch(() => {});
+      return video;
+    }
     if (fileId.startsWith('db:')) {
       const snap = await getDoc(ref('games', fileId.slice(3)));
       if (!snap.exists()) throw new Error('Berkas sudah dihapus.');
@@ -136,7 +165,10 @@ export function download(fileId, mime, onProgress = () => {}) {
 }
 
 export async function removeFile(fileId) {
-  if (fileId.startsWith('db:')) await deleteDoc(ref('games', fileId.slice(3)));
+  if (fileId.startsWith('dbm:')) {
+    const [, id, count] = fileId.split(':');
+    for (let i = 0; i < Number(count); i++) await deleteDoc(partRef(id, i));
+  } else if (fileId.startsWith('db:')) await deleteDoc(ref('games', fileId.slice(3)));
   else await api('delete', { fileId });
   const cache = await caches.open('ourspace-media').catch(() => null);
   await cache?.delete(`/_media/${fileId}`);

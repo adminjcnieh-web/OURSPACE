@@ -80,7 +80,7 @@ function drawHeader() {
   if (!header) return;
   const p = S.partner;
   const typing = p?.typingAt?.toMillis && Date.now() - p.typingAt.toMillis() < 5000;
-  const sub = typing ? 'sedang mengetik…' : isOnline(p) ? 'online'
+  const sub = typing ? 'sedang mengetik…' : isOnline(p) ? ['online', p.status && (p.mood || '') + ' ' + p.status].filter(Boolean).join(' · ')
     : p?.lastSeen ? `terakhir dilihat ${fmtDate(p.lastSeen, { day: 'numeric', month: 'short' })} ${fmtTime(p.lastSeen)}` : '';
   const key = `${p?.name}|${p?.photo?.length}|${sub}`;
   if (header.dataset.key === key) return;
@@ -237,6 +237,7 @@ async function remove(m) {
   });
 }
 
+// Hanya ubah gelembung yang berubah, supaya layar tidak berkedip.
 function patch(next) {
   const keep = new Set(next);
   [...list.children].forEach((el) => { if (!keep.has(el)) el.remove(); });
