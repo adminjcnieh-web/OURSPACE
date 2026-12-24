@@ -43,7 +43,7 @@ function subscribe() {
   unsubMessages?.();
   const q = query(col('messages'), orderBy('createdAt', 'desc'), limit(pageSize));
   unsubMessages = onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
-    const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 120;
+    const count = messages.length; const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 120;
     const prevHeight = list.scrollHeight;
     messages = snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }), pending: d.metadata.hasPendingWrites })).reverse();
     if (!firstLoad) {
@@ -56,7 +56,7 @@ function subscribe() {
     }
     render();
     if (atBottom || firstLoad) list.scrollTop = list.scrollHeight;
-    else list.scrollTop += list.scrollHeight - prevHeight;
+    else if (messages.length > count + 5) list.scrollTop += list.scrollHeight - prevHeight;
     firstLoad = false;
     markDelivered();
     markRead();
@@ -155,7 +155,7 @@ function render() {
     if (!n || n.sig !== sig) { n = { sig, el: bubble(m) }; nodes.set(m.id, n); }
     frag.push(n.el);
   }
-  list.replaceChildren(...frag);
+  patch(frag);
 }
 
 function bubble(m) {
@@ -235,4 +235,10 @@ async function remove(m) {
     deleted: true, text: '', pinned: false, replyTo: null,
     ...(m.media && { media: [] }), ...(m.voice && { voice: null }),
   });
+}
+
+function patch(next) {
+  const keep = new Set(next);
+  [...list.children].forEach((el) => { if (!keep.has(el)) el.remove(); });
+  next.forEach((el, i) => { if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null); });
 }
