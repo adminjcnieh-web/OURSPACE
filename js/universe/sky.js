@@ -68,20 +68,25 @@ function autoStars() {
 }
 
 async function newStar(kind) {
-  const v = await form(kind === 'gift' ? `Kirim bintang untuk ${S.partner?.name || 'dia'}` : 'Bintang kenangan', [
-    { name: 'title', label: kind === 'gift' ? 'Judul' : 'Nama kenangan', required: true },
-    { name: 'desc', label: kind === 'gift' ? 'Pesanmu' : 'Cerita', type: 'textarea', required: true },
+  const [head, titleLabel, descLabel] = {
+    gift: [`Kirim bintang untuk ${S.partner?.name || 'dia'}`, 'Judul', 'Pesanmu'],
+    memory: ['Bintang kenangan', 'Nama kenangan', 'Cerita'],
+    wish: ['Gantung harapan di langit', 'Harapanku', 'Ceritakan sedikit'],
+  }[kind];
+  const v = await form(head, [
+    { name: 'title', label: titleLabel, required: true },
+    { name: 'desc', label: descLabel, type: 'textarea', required: true },
     { name: 'date', label: 'Tanggal', type: 'date', value: dayKey(new Date()), required: true },
-    { name: 'icon', label: 'Ikon', options: ICONS.map((x) => [x, x]), value: '⭐' },
+    { name: 'icon', label: 'Ikon', options: ICONS.map((x) => [x, x]), value: kind === 'wish' ? '🌟' : '⭐' },
   ], kind === 'gift' ? 'Kirim' : 'Simpan');
   if (!v) return;
-  await addDoc(col('stars'), { from: S.user.uid, kind, title: v.title.slice(0, 80), desc: v.desc.slice(0, 1000), date: v.date, icon: v.icon, notes: {}, createdAt: serverTimestamp() });
+  await addDoc(col('stars'), { from: S.user.uid, kind: kind === 'wish' ? 'memory' : kind, wish: kind === 'wish', title: v.title.slice(0, 80), desc: v.desc.slice(0, 1000), date: v.date, icon: v.icon, notes: {}, createdAt: serverTimestamp() });
 }
 
 function openStar(s) {
   if (pet) doAction('memory', true);
   const m = modal(`${s.icon} ${s.title}`, h('div', {},
-    h('small.muted', {}, `${fmtDate(`${s.date}T00:00`)} · ${s.kind === 'auto' ? 'Pencapaian' : `dari ${nameOf(s.from)}`}`),
+    h('small.muted', {}, `${fmtDate(`${s.date}T00:00`)} · ${s.kind === 'auto' ? 'Pencapaian' : `${s.wish ? 'Harapan ' : ''}dari ${nameOf(s.from)}`}`),
     h('p.pre', {}, s.desc),
     Object.entries(s.notes || {}).map(([id, text]) => h('p.card.pre', {}, `${nameOf(id)}: ${text}`)),
     h('button.primary', {
@@ -99,10 +104,22 @@ function openStar(s) {
 
 const hash = (text) => [...text].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
 // posisi tetap: tiap 5 bintang membentuk satu konstelasi
+const SHAPE = [[0, 4], [7, 0], [13, 7], [20, 1], [25, 9]];
 const spot = (s, i) => {
-  const group = Math.floor(i / 5), n = hash(s.id);
-  return [8 + (group % 3) * 29 + (n % 24), 8 + (Math.floor(group / 3) % 3) * 22 + ((n >> 8) % 18)];
+  const group = Math.floor(i / 5), n = hash(s.id), [x, y] = SHAPE[i % 5];
+  return [8 + (group % 3) * 29 + x + (n % 3), 11 + (Math.floor(group / 3) % 3) * 12 + y + ((n >> 8) % 3)];
 };
+
+// Pemandangan tetap dari emoji: [emoji, kiri %, bawah px, ukuran px]
+const SCENE = [
+  ['🏔️', -8, 112, 130], ['⛰️', 22, 116, 100], ['🏔️', 47, 112, 140], ['🌋', 77, 114, 96],
+  ['🌲', 1, 100, 34], ['🌳', 11, 104, 30], ['🌲', 37, 108, 28], ['🌳', 68, 106, 32], ['🌲', 90, 100, 36],
+  ['🏡', 4, 62, 54], ['🌴', 21, 66, 46], ['🏠', 35, 72, 46], ['🕌', 50, 64, 56], ['🏫', 67, 70, 48], ['🏥', 83, 60, 48],
+  ['🌻', 1, 44, 24], ['🐈', 17, 46, 22], ['⛲', 30, 44, 30], ['🌷', 45, 46, 20], ['🍄', 62, 44, 22], ['🌵', 77, 44, 28], ['🐓', 91, 46, 22],
+];
+const scenery = () => h('div.scene', {}, h('div.grass'), h('div.road'),
+  SCENE.map(([e, x, y, size]) => h('span', { style: `left:${x}%;bottom:${y}px;font-size:${size}px` }, e)),
+  h('span.go.car', {}, '🚗'), h('span.go.bike', {}, '🚲'), h('span.bird', {}, '🕊️'));
 
 function skyBox() {
   const hour = new Date().getHours();
@@ -115,7 +132,7 @@ function skyBox() {
   return h('div.sky', { class: `${phase}${aurora ? ' aurora' : ''}` },
     h('div.orb'), [1, 2, 3].map((i) => h(`div.cloud.c${i}`)),
     phase === 'malam' && Array.from({ length: 30 }, (_, i) => h('i.twinkle', { style: `left:${(i * 37) % 100}%;top:${(i * 53) % 85}%;animation-delay:${(i % 7) / 3}s` })),
-    meteor && h('div.meteor'), svg,
+    meteor && h('div.meteor'), scenery(), svg,
     stars.map((s, i) => h('button.star', { style: `left:${pts[i][0]}%;top:${pts[i][1]}%`, onclick: () => openStar(s), 'aria-label': s.title }, s.icon)),
     h('div.sky-label', {}, `Selamat ${phase} 💜`));
 }
@@ -127,7 +144,7 @@ function draw() {
   const c = countdown(S.room?.anniversary);
   const care = petData ? Object.values(petData.total).reduce((a, b) => a + b, 0) : 0;
   const body = h('div.scroll', {}, skyBox(),
-    h('div.row', {}, h('button.primary', { onclick: () => run(() => newStar('gift')) }, '💫 Kirim bintang'), h('button.ghost', { onclick: () => run(() => newStar('memory')) }, '＋ Kenangan')),
+    h('div.row.wrap', {}, h('button.primary', { onclick: () => run(() => newStar('wish')) }, '🌠 Tulis harapan'), h('button.ghost', { onclick: () => run(() => newStar('gift')) }, '💫 Kirim bintang'), h('button.ghost', { onclick: () => run(() => newStar('memory')) }, '＋ Kenangan')),
     h('div.card', {}, h('h4', {}, 'Waktu bersama'), h('p', {}, `Room ini sudah berumur ${born} hari`),
       c ? [h('p', {}, `Bersama ${c.together} hari`), h('p', {}, c.left ? `${c.left} hari lagi menuju anniversary ke-${c.years}` : '🎉 Hari ini anniversary kalian!')]
         : h('small.muted', {}, 'Atur tanggal jadian di ✨ Kita → Kalender.'),
