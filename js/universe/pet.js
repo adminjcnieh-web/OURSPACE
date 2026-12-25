@@ -46,6 +46,14 @@ async function adopt() {
   }).catch((e) => { throw denied(e); });
 }
 
+// Selama satu kegiatan berjalan, yang lain menunggu. Elus boleh, kecuali saat tidur.
+function blockedBy(p, a) {
+  if (a === 'visit' || a === 'memory') return null;
+  const now = doing(p);
+  return now && (a !== 'pet' || now.a === 'sleep') ? now : null;
+}
+const busyText = (now) => `${DOING[now.a].replace('Lagi', 'Masih')}, tunggu ${Math.ceil(now.left / 60000)} menit lagi ya.`;
+
 export function doAction(a, quiet = false) {
   return runTransaction(db, async (tx) => {
     const p = (await tx.get(petRef())).data();
@@ -53,6 +61,8 @@ export function doAction(a, quiet = false) {
     const [, , xp, coins, wait, effect] = ACTIONS[a];
     const left = (p.cd[a]?.toMillis?.() || 0) + wait * 60000 - Date.now();
     if (left > 0) { if (quiet) return; throw new Error(`Tunggu ${Math.ceil(left / 60000)} menit lagi ya.`); }
+    const busy = blockedBy(p, a);
+    if (busy) throw new Error(busyText(busy));
     const stats = current(p);
     for (const [k, v] of Object.entries(effect)) stats[k] = Math.max(10, Math.min(100, stats[k] + v));
     const day = dayNo(), week = weekNo(day), sameDay = p.day === day, sameWeek = p.week === week;
@@ -90,10 +100,10 @@ const shopAction = (id) => runTransaction(db, async (tx) => {
 }).catch((e) => { throw denied(e); });
 
 // Kegiatan yang sedang berlangsung dihitung dari waktu server, jadi sama di kedua HP.
-function doing() {
+function doing(p = pet) {
   let best = null;
   for (const [a, minutes] of Object.entries(DURATION)) {
-    const start = pet.cd[a]?.toMillis?.();
+    const start = p.cd[a]?.toMillis?.();
     const left = start ? start + minutes * 60000 - Date.now() : 0;
     if (left > 0 && (!best || start > best.start)) best = { a, start, left };
   }
@@ -132,7 +142,9 @@ function careTab() {
       h('span', {}, label), h('progress', { max: 100, value: stats[k], class: stats[k] < 30 ? 'low' : '' }), h('small', {}, `${stats[k]}`)))),
     h('div.acts', {}, Object.entries(ACTIONS).filter(([k]) => !['visit', 'memory'].includes(k)).map(([k, [icon, label, , , wait]]) => {
       const left = (pet.cd[k]?.toMillis?.() || 0) + wait * 60000 - Date.now();
-      return h('button', { class: left > 0 ? 'cool' : '', onclick: () => run(() => doAction(k)) }, h('b', {}, icon), label, left > 0 && h('small', {}, `${Math.ceil(left / 60000)} mnt`));
+      const busy = blockedBy(pet, k);
+      return h('button', { class: busy || left > 0 ? 'cool' : '', onclick: () => run(() => doAction(k)) }, h('b', {}, icon), label,
+        busy ? h('small', {}, busy.a === 'sleep' ? '💤 tidur' : 'sibuk') : left > 0 && h('small', {}, `${Math.ceil(left / 60000)} mnt`));
     })),
     h('div.card', {}, h('h4', {}, 'Aktivitas terbaru'), (pet.log || []).map((l) => h('small.muted', {},
       `${who(l.by)} ${ACTIONS[l.a]?.[6] || ''} · ${new Date(l.ms).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`))),
