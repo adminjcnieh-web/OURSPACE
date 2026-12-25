@@ -1,5 +1,5 @@
 // Keliling Kota: game papan berdua (jual-beli tempat, sewa, Kartu Cinta). Disimpan di games/board.
-import { ref, onSnapshot, setDoc, runTransaction, db } from '../core/firebase.js';
+import { ref, onSnapshot, setDoc } from '../core/firebase.js';
 import { h, run, confirmBox } from '../core/utils.js';
 import { S, nameOf, track } from '../core/state.js';
 
@@ -83,11 +83,10 @@ export function boardGame() {
   const box = h('div.card.board-card');
   const r = ref('games', 'board');
   let g = null, shown = {}, timer = null;
-  const act = (change) => runTransaction(db, async (tx) => {
-    const state = (await tx.get(r)).data();
-    if (!state || state.winner || state.turn !== S.user.uid) return;
-    tx.set(r, change(state));
-  });
+  const act = (change) => {
+    if (!g || g.winner || g.turn !== S.user.uid) return;
+    run(() => setDoc(r, change({ ...g })));
+  };
   const start = async () => {
     if (g && !g.winner && !(await confirmBox('Ulangi permainan dari awal?', 'Ulangi'))) return;
     await setDoc(r, newGame(S.user.uid, S.partnerId));
@@ -109,9 +108,9 @@ export function boardGame() {
         : moving ? h('b', {}, '…')
           : !mine ? h('b', {}, `Giliran ${nameOf(g.turn)}`)
             : g.phase === 'buy' ? [h('b', {}, `${level ? 'Bangun' : 'Beli'} ${TILES[at][1]}?`),
-              h('button.primary', { onclick: () => run(() => act((s) => buy(s, true))) }, `Ya · ${buildCost(at, level)}`),
-              h('button.ghost', { onclick: () => run(() => act((s) => buy(s, false))) }, 'Lewati')]
-              : h('button.primary', { onclick: () => run(() => act((s) => roll(s, 1 + Math.floor(Math.random() * 6), Math.floor(Math.random() * CARDS.length)))) }, 'Lempar dadu'));
+              h('button.primary', { onclick: () => (act((s) => buy(s, true))) }, `Ya · ${buildCost(at, level)}`),
+              h('button.ghost', { onclick: () => (act((s) => buy(s, false))) }, 'Lewati')]
+              : h('button.primary', { onclick: () => (act((s) => roll(s, 1 + Math.floor(Math.random() * 6), Math.floor(Math.random() * CARDS.length)))) }, 'Lempar dadu'));
     box.replaceChildren(h('h4', {}, '🎲 Keliling Kota'),
       h('div.board-money', {}, g.players.map((id) => h('span', { class: g.turn === id && !g.winner ? 'on' : '' }, `${token(id)} ${name(id)}: 💰${g.money[id]}`))),
       h('div.board', {}, TILES.map(([icon, label, cost], i) => {
@@ -130,7 +129,7 @@ export function boardGame() {
     const behind = g.players.filter((id) => shown[id] !== g.pos[id]);
     behind.forEach((id) => { shown[id] = (shown[id] + 1) % TILES.length; });
     draw();
-    if (behind.length) timer = setTimeout(walk, 260);
+    if (behind.length) timer = setTimeout(walk, 180);
   }
 
   track(onSnapshot(r, (s) => {

@@ -19,8 +19,8 @@ export async function recordVoice(host, onSend) {
   } catch {
     return toast('Izin mikrofon ditolak. Aktifkan di pengaturan browser.', 'error');
   }
-  const mime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'].find((m) => MediaRecorder.isTypeSupported(m));
-  const rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 64000 } : {});
+  const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg'].find((m) => MediaRecorder.isTypeSupported(m));
+  const rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 24000 } : {});
   const chunks = [], samples = [];
   const ctx = new AudioContext();
   const analyser = ctx.createAnalyser();
@@ -39,7 +39,7 @@ export async function recordVoice(host, onSend) {
     meter.firstChild.style.width = `${Math.min(100, peak * 180)}%`;
     seconds += 0.1;
     timeEl.textContent = fmtDur(seconds);
-    if (seconds >= 600) stop();
+    if (seconds >= 240) stop();
   }, 100);
 
   const release = () => { clearInterval(timer); stream.getTracks().forEach((t) => t.stop()); if (ctx.state !== 'closed') ctx.close(); };
@@ -52,12 +52,14 @@ export async function recordVoice(host, onSend) {
       else if (rec.state === 'paused') { rec.resume(); pauseBtn.textContent = '⏸️'; }
     },
   }, '⏸️');
+  let sendNow = false;
   const stop = () => { if (rec.state !== 'inactive') rec.stop(); };
 
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   rec.onstop = () => {
     release();
     const blob = new Blob(chunks, { type: rec.mimeType.split(';')[0] });
+    if (sendNow) { host.replaceChildren(); return onSend({ blob, duration: seconds, peaks: normalize(samples) }); }
     const url = URL.createObjectURL(blob);
     const done = () => { URL.revokeObjectURL(url); host.replaceChildren(); };
     host.replaceChildren(h('div.rec-bar', {},
@@ -68,7 +70,8 @@ export async function recordVoice(host, onSend) {
   host.replaceChildren(h('div.rec-bar', {},
     h('span.rec-dot'), timeEl, meter, pauseBtn,
     h('button.ghost', { type: 'button', onclick: exit }, 'Batal'),
-    h('button.primary', { type: 'button', onclick: stop }, 'Selesai')));
+    h('button.ghost', { type: 'button', onclick: stop }, 'Dengar'),
+    h('button.primary', { type: 'button', onclick: () => { sendNow = true; stop(); } }, 'Kirim')));
   rec.start(250);
 }
 

@@ -1,5 +1,5 @@
 // Ular Tangga, Cocok Kartu, Empat Sebaris, Jujur atau Tantangan. Semua disimpan di games/*.
-import { ref, onSnapshot, setDoc, runTransaction, db } from '../core/firebase.js';
+import { ref, onSnapshot, setDoc } from '../core/firebase.js';
 import { h, run } from '../core/utils.js';
 import { S, nameOf, track } from '../core/state.js';
 
@@ -11,15 +11,16 @@ const turnText = (g) => (g.turn === S.user.uid ? 'Giliranmu' : `Giliran ${nameOf
 function game(id, title, intro, create, view) {
   const box = h('div.card');
   const r = ref('games', id);
-  const act = (change) => run(() => runTransaction(db, async (tx) => {
-    const g = (await tx.get(r)).data();
-    if (!g || g.winner || g.turn !== S.user.uid) return;
-    const next = change(g);
-    if (next) tx.set(r, next);
-  }));
+  let state = null;
+  const act = (change) => {
+    if (!state || state.winner || state.turn !== S.user.uid) return;
+    const next = change({ ...state });
+    if (next) run(() => setDoc(r, next));
+  };
   const restart = () => run(() => setDoc(r, create(S.user.uid, S.partnerId)));
   track(onSnapshot(r, (s) => {
     const g = s.data();
+    state = g;
     box.replaceChildren(h('h4', {}, title),
       ...(g ? view(g, act).filter(Boolean) : [h('p.muted', {}, intro)]),
       h(g ? 'button.ghost' : 'button.primary', { onclick: restart }, g ? 'Permainan baru' : 'Mulai main'));

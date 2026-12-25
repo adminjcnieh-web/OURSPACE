@@ -116,3 +116,7 @@ progress.low { accent-color: #fb7185; }
 .four { width: 100%; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; padding: 6px; max-width: 360px; margin: 0 auto 8px; border-radius: 16px; background: #1d4ed8; }
 .four button { aspect-ratio: 1; padding: 0; border-radius: 50%; background: #0b1030; font-size: 1.4rem; line-height: 1; }
 .tod { text-align: center; }
+
+/* Ringankan HP: hiasan berhenti saat main game */
+body[data-view="more"] .fx.float { display: none; }
+@media (max-width: 800px) { .backdrop { backdrop-filter: none; } .tokens i { animation: none; filter: none; } }

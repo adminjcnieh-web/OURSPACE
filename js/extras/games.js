@@ -15,14 +15,16 @@ function ticTacToe() {
   const box = h('div.card');
   const r = ref('games', 'ttt');
   const restart = () => setDoc(r, { board: '---------', turn: S.user.uid, x: S.user.uid });
-  const move = (i) => runTransaction(db, async (tx) => {
-    const g = (await tx.get(r)).data();
+  let state = null;
+  const move = (i) => {
+    const g = state;
     if (!g || g.turn !== S.user.uid || g.board[i] !== '-' || winnerOf(g.board)) return;
     const mark = g.x === S.user.uid ? 'X' : 'O';
-    tx.update(r, { board: g.board.slice(0, i) + mark + g.board.slice(i + 1), turn: S.partnerId });
-  });
+    return setDoc(r, { ...g, board: g.board.slice(0, i) + mark + g.board.slice(i + 1), turn: S.partnerId });
+  };
   track(onSnapshot(r, (s) => {
     const g = s.data();
+    state = g;
     const win = g && winnerOf(g.board);
     const status = !g ? 'Belum ada permainan.' : win === 'draw' ? 'Seri!'
       : win ? `${nameOf((win === 'X') === (g.x === S.user.uid) ? S.user.uid : S.partnerId)} menang! 🎉`

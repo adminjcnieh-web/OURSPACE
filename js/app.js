@@ -1,7 +1,7 @@
 // Titik masuk: autentikasi → pairing → aplikasi.
 import { auth, roomRef, userRef, onAuthStateChanged, onSnapshot, updateDoc, serverTimestamp } from './core/firebase.js';
 import { firebaseConfig } from './config/firebase-config.js';
-import { h, $, run, avatar } from './core/utils.js';
+import { h, $, run, avatar, toast } from './core/utils.js';
 import { S, emit, on, track, isOnline } from './core/state.js';
 import { showLogin, ensureProfile, pairing } from './auth/auth.js';
 import { initChat } from './chat/chat.js';
@@ -43,6 +43,24 @@ function setView(view) {
   emit('view', view);
 }
 
+// Tombol kembali HP mundur satu langkah di dalam aplikasi, bukan langsung keluar.
+function backButton() {
+  let leaving = 0;
+  const guard = () => { if (!history.state?.guard) history.pushState({ guard: true }, ''); };
+  document.addEventListener('click', guard, true); // Chrome butuh sentuhan pengguna
+  guard();
+  addEventListener('popstate', () => {
+    const layer = [...document.querySelectorAll('.backdrop, .viewer')].at(-1);
+    if (layer) layer.querySelector('[aria-label="Tutup"]')?.click();
+    else if (document.querySelector('.call')) { /* panggilan tetap berjalan */ }
+    else if (S.view !== 'chat') setView('chat');
+    else if (document.body.classList.contains('chat-open') && innerWidth <= 800) document.body.classList.remove('chat-open');
+    else if (Date.now() - leaving > 2500) { leaving = Date.now(); toast('Tekan kembali sekali lagi untuk keluar'); }
+    else return history.back();
+    guard();
+  });
+}
+
 function start() {
   $('#gate').hidden = true;
   $('#app').hidden = false;
@@ -62,6 +80,7 @@ function start() {
   buildMore($('#view-more'));
   initSettings($('#view-settings'));
   setView('chat');
+  backButton();
   presence();
 
   track(onSnapshot(userRef(S.user.uid), (s) => { S.me = s.data(); emit('me'); }));
