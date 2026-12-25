@@ -2,7 +2,7 @@
 import { db, ref, onSnapshot, setDoc, updateDoc, runTransaction, serverTimestamp } from '../core/firebase.js';
 import { h, run, form, toast } from '../core/utils.js';
 import { S, nameOf, track, emit } from '../core/state.js';
-import { ACTIONS, DAILY, WEEKLY, SHOP, SPECIES, STAT_NAMES, dayNo, weekNo, levelOf, current } from './data.js';
+import { ACTIONS, DAILY, WEEKLY, SHOP, SPECIES, STAT_NAMES, DURATION, DOING, dayNo, weekNo, levelOf, current } from './data.js';
 import { petSvg } from './art.js';
 
 export let pet = null;
@@ -17,10 +17,10 @@ export function initPet(el) {
   track(onSnapshot(petRef(), (s) => {
     const data = s.data({ serverTimestamps: 'estimate' }) || null;
     const at = data?.last?.at?.toMillis?.() || 0;
-    if (at > lastSeen && Date.now() - at < 8000 && ACTIONS[data.last.a] && !['visit', 'memory'].includes(data.last.a)) {
+    if (at > lastSeen && Date.now() - at < 8000 && data.last.a === 'pet') {
       anim = data.last.a;
       clearTimeout(animTimer);
-      animTimer = setTimeout(() => { anim = null; draw(); }, 4000);
+      animTimer = setTimeout(() => { anim = null; draw(); }, 6000);
     }
     lastSeen = Math.max(lastSeen, at);
     if (loaded && pet && data && levelOf(data.xp) > levelOf(pet.xp)) toast(`🎉 ${data.name} naik ke level ${levelOf(data.xp)}!`);
@@ -89,8 +89,19 @@ const shopAction = (id) => runTransaction(db, async (tx) => {
   }
 }).catch((e) => { throw denied(e); });
 
-function moodOf(stats) {
-  if (anim) return { feed: 'eat', drink: 'eat', sleep: 'sleep', bath: 'happy', pet: 'happy', play: 'happy', gift: 'happy', walk: 'happy' }[anim];
+// Kegiatan yang sedang berlangsung dihitung dari waktu server, jadi sama di kedua HP.
+function doing() {
+  let best = null;
+  for (const [a, minutes] of Object.entries(DURATION)) {
+    const start = pet.cd[a]?.toMillis?.();
+    const left = start ? start + minutes * 60000 - Date.now() : 0;
+    if (left > 0 && (!best || start > best.start)) best = { a, start, left };
+  }
+  return best;
+}
+
+function moodOf(stats, activity) {
+  if (activity) return { feed: 'eat', drink: 'eat', sleep: 'sleep' }[activity] || 'happy';
   const low = Object.values(stats).filter((v) => v < 25).length;
   if (low >= 3) return 'sick';
   if (stats.energy < 25) return 'sleep';
@@ -100,19 +111,17 @@ function moodOf(stats) {
 
 function stage() {
   const stats = current(pet);
-  const mood = moodOf(stats);
-  const item = (slot) => SHOP[pet.wear[slot]]?.[1];
-  const art = h('button.pet-art', { class: anim ? `do-${anim}` : `is-${mood}`, onclick: () => run(() => doAction('pet')), 'aria-label': 'Elus' });
-  art.innerHTML = petSvg(pet.species, mood); // SVG buatan aplikasi, tanpa teks pengguna
-  const prop = anim && (anim === 'feed' ? item('food') || '🍣' : anim === 'play' ? item('toy') || '🎾' : { drink: '🥛', bath: '🫧', pet: '💕', sleep: '💤', gift: '🎁', walk: '🌳' }[anim]);
+  const now = doing();
+  const activity = anim || now?.a || '';
+  const mood = moodOf(stats, activity);
+  const icon = (slot) => SHOP[pet.wear[slot]]?.[1];
+  const art = h('button.pet-art', { class: activity ? `do-${activity}` : `is-${mood}`, onclick: () => run(() => doAction('pet')), 'aria-label': 'Elus' });
+  art.innerHTML = petSvg(pet.species, mood, pet.wear, activity, icon('food'), icon('toy')); // SVG buatan aplikasi, tanpa teks pengguna
   const recent = pet.last && ACTIONS[pet.last.a];
-  const say = anim ? '' : mood === 'sick' ? 'Aku nggak enak badan… rawat aku ya' : stats.full < 30 ? 'Aku lapar 🥺' : stats.energy < 25 ? 'Ngantuk…' : stats.clean < 30 ? 'Aku kotor nih' : stats.happy > 75 ? 'Aku senang banget! 💜' : 'Main sama aku, yuk';
-  return h('div.pet-stage', {},
-    h('div.pet-say', {}, say),
+  const say = activity ? '' : mood === 'sick' ? 'Aku nggak enak badan… rawat aku ya' : stats.full < 30 ? 'Aku lapar 🥺' : stats.energy < 25 ? 'Ngantuk…' : stats.clean < 30 ? 'Aku kotor nih' : stats.happy > 75 ? 'Aku senang banget! 💜' : 'Main sama aku, yuk';
+  return h('div.pet-stage', { class: activity === 'walk' ? 'walking' : '' },
+    h('div.pet-say', {}, now ? `${DOING[now.a]} · ${Math.ceil(now.left / 60000)} mnt lagi` : say),
     art,
-    item('hat') && h('span.wear.hat', {}, item('hat')),
-    item('acc') && h('span.wear.acc', { class: pet.wear.acc }, item('acc')),
-    prop && h('span.prop', {}, prop),
     h('p.pet-log', {}, recent ? `${who(pet.last.by)} ${ACTIONS[pet.last.a][6]} ${pet.last.a === 'memory' ? '' : pet.name}` : `${who(pet.last?.by)} merawat ${pet.name}`));
 }
 

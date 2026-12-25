@@ -31,7 +31,12 @@ export const SHOP = {
   ball: ['toy', '⚽', 'Bola', 15], yarn: ['toy', '🧶', 'Benang', 25],
   party: ['hat', '🥳', 'Topi pesta', 30], crown: ['hat', '👑', 'Mahkota', 80],
   bow: ['acc', '🎀', 'Pita', 25], glasses: ['acc', '👓', 'Kacamata', 40],
+  cap: ['hat', '🧢', 'Topi', 35], beanie: ['hat', '🧶', 'Kupluk', 40], santa: ['hat', '🎅', 'Topi Natal', 30],
+  shirt: ['outfit', '👕', 'Kaos', 30], hoodie: ['outfit', '🧥', 'Hoodie', 50], dress: ['outfit', '👗', 'Gaun', 60], suit: ['outfit', '🤵', 'Jas', 70],
 };
+// Lama kegiatan (menit). Elus hanya sebentar.
+export const DURATION = { feed: 60, drink: 15, bath: 30, sleep: 120, play: 30, walk: 45, gift: 10 };
+export const DOING = { feed: '🍽️ Lagi makan', drink: '🥛 Lagi minum', bath: '🛁 Lagi mandi', sleep: '🌙 Lagi tidur', play: '🎾 Lagi main', walk: '🌳 Lagi jalan-jalan', gift: '🎁 Lagi buka hadiah' };
 export const SPECIES = { cat: 'Kucing', dog: 'Anjing', bunny: 'Kelinci', bear: 'Beruang', dragon: 'Naga mini' };
 
 export const STAT_NAMES = { full: 'Kenyang', happy: 'Senang', energy: 'Energi', clean: 'Bersih', love: 'Sayang' };

@@ -102,7 +102,8 @@ service cloud.firestore {
                   'w_feed': ['feed', 10, 30, 25], 'w_walk': ['walk', 3, 30, 20], 'w_bath': ['bath', 3, 25, 20]}[q];
         }
         function price(i) {
-          return {'fish': 10, 'cake': 20, 'ball': 15, 'yarn': 25, 'party': 30, 'crown': 80, 'bow': 25, 'glasses': 40}[i];
+          return {'fish': 10, 'cake': 20, 'ball': 15, 'yarn': 25, 'party': 30, 'crown': 80, 'bow': 25, 'glasses': 40,
+                  'cap': 35, 'beanie': 40, 'santa': 30, 'shirt': 30, 'hoodie': 50, 'dress': 60, 'suit': 70}[i];
         }
         function statsOk() {
           return now().stats.keys().hasOnly(['full', 'happy', 'energy', 'clean', 'love'])
@@ -150,11 +151,12 @@ service cloud.firestore {
         }
         function dress() {
           return changed().hasOnly(['wear'])
-            && now().wear.keys().hasOnly(['food', 'toy', 'hat', 'acc'])
+            && now().wear.keys().hasOnly(['food', 'toy', 'hat', 'acc', 'outfit'])
             && (now().wear.get('food', '') == '' || now().wear.food in resource.data.owned)
             && (now().wear.get('toy', '') == '' || now().wear.toy in resource.data.owned)
             && (now().wear.get('hat', '') == '' || now().wear.hat in resource.data.owned)
-            && (now().wear.get('acc', '') == '' || now().wear.acc in resource.data.owned);
+            && (now().wear.get('acc', '') == '' || now().wear.acc in resource.data.owned)
+            && (now().wear.get('outfit', '') == '' || now().wear.outfit in resource.data.owned);
         }
 
         allow read: if member();

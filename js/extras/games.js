@@ -1,4 +1,6 @@
-// Mini games real-time: Tic-Tac-Toe dan Batu-Gunting-Kertas.
+// Mini games real-time (menu pilihan).
+import { boardGame } from './board.js';
+import { snakes, memoryGame, fourRow, truthDare } from './more.js';
 import { ref, onSnapshot, setDoc, runTransaction, db } from '../core/firebase.js';
 import { h, run } from '../core/utils.js';
 import { S, nameOf, track } from '../core/state.js';
@@ -62,4 +64,17 @@ function rps() {
   return box;
 }
 
-export const gamesView = () => h('div', {}, h('h2', {}, 'Mini games'), ticTacToe(), rps());
+const GAMES = [['🎲 Keliling Kota', boardGame], ['🐍 Ular Tangga', snakes], ['🃏 Cocok Kartu', memoryGame], ['🔴 Empat Sebaris', fourRow],
+  ['💌 Jujur/Tantangan', truthDare], ['❌ Tic-Tac-Toe', ticTacToe], ['✊ Suit', rps]];
+
+export function gamesView() {
+  const stage = h('div'), made = [];
+  const chips = h('div.chips.game-menu', {}, GAMES.map(([label], i) => h('button', { onclick: () => show(i) }, label)));
+  function show(i) {
+    made[i] ||= GAMES[i][1]();
+    [...chips.children].forEach((c, n) => c.classList.toggle('on', n === i));
+    stage.replaceChildren(made[i]);
+  }
+  show(0);
+  return h('div', {}, h('h2', {}, 'Mini games'), chips, stage);
+}
