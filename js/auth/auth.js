@@ -1,7 +1,7 @@
 // Register, login, profil, pairing dengan kode undangan, logout.
 import {
   auth, roomRef, userRef, createUserWithEmailAndPassword, signInWithEmailAndPassword,
-  sendPasswordResetEmail, signOut, getDoc, setDoc, updateDoc, onSnapshot, serverTimestamp, arrayUnion, Timestamp,
+  sendPasswordResetEmail, signOut, getDoc, getDocFromCache, setDoc, updateDoc, onSnapshot, serverTimestamp, arrayUnion, Timestamp,
 } from '../core/firebase.js';
 import { h, $, run, toast } from '../core/utils.js';
 import { S } from '../core/state.js';
@@ -48,6 +48,8 @@ export function showLogin() {
 }
 
 export async function ensureProfile(user) {
+  const local = await getDocFromCache(userRef(user.uid)).catch(() => null);
+  if (local?.exists()) return;
   const snap = await getDoc(userRef(user.uid));
   if (snap.exists()) return;
   await setDoc(userRef(user.uid), {

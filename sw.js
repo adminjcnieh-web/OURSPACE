@@ -1,5 +1,5 @@
 // Service worker: cache kerangka aplikasi + terima push.
-const CACHE = 'ourspace-shell-v1';
+const CACHE = 'ourspace-shell-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
@@ -8,20 +8,31 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
   await self.clients.claim();
 })()));
 
-// Network-first: selalu versi terbaru saat online, tetap terbuka saat offline.
+// Buka dari simpanan di HP dulu (cepat), lalu ambil versi baru di belakang untuk pembukaan berikutnya.
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  e.respondWith((async () => {
+  if (e.request.method !== 'GET') return;
+  const own = url.origin === location.origin;
+  // SDK Firebase dan font: alamatnya berversi, cukup diunduh sekali.
+  const fixed = (url.host === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/'))
+    || url.host === 'fonts.gstatic.com' || url.host === 'fonts.googleapis.com';
+  if (!own && !fixed) return;
+  const work = (async () => {
     const cache = await caches.open(CACHE);
-    try {
-      const res = await fetch(e.request);
-      if (res.ok) cache.put(e.request, res.clone());
+    const saved = await cache.match(e.request);
+    const fresh = () => fetch(e.request, own ? { cache: 'no-cache' } : {}).then(async (res) => {
+      if (res.ok) await cache.put(e.request, res.clone());
       return res;
+    });
+    if (saved) return { res: saved, update: own ? fresh().catch(() => {}) : null };
+    try {
+      return { res: await fresh() };
     } catch {
-      return (await cache.match(e.request)) || (await cache.match('./index.html')) || Response.error();
+      return { res: (e.request.mode === 'navigate' && await cache.match('./index.html')) || Response.error() };
     }
-  })());
+  })();
+  e.respondWith(work.then((x) => x.res));
+  e.waitUntil(work.then((x) => x.update));
 });
 
 self.addEventListener('push', (e) => {
