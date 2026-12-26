@@ -5,7 +5,7 @@ import { S, nameOf } from '../core/state.js';
 import { rgb, BALL } from './engine.js';
 
 export function createSky(root) {
-  let written = [], queue = [], shown = '', star = null, nextAt = performance.now() + 2500, hideAt = 0;
+  let written = [], queue = [], shown = '', star = null, nextAt = performance.now() + 2500, hideAt = 0, inArea = false;
   const caption = h('div.sg-caption', { hidden: true });
   root.append(caption);
   const off = onSnapshot(col('stars'), (s) => {
@@ -24,16 +24,19 @@ export function createSky(root) {
 
   return {
     // bintang jauh di langit. heading = arah pandang kamera, up = sudut dongak kamera
-    boxes(now, eye, focus, yaw, up, watching, night) {
+    // area = sedang di Bukit Bintang: hanya di situ tulisannya muncul
+    boxes(now, eye, focus, yaw, up, watching, night, area) {
+      if (area && !inArea) nextAt = Math.min(nextAt, now + 1200);
+      inArea = area;
       if (!night) { caption.hidden = true; return []; }
       const list = [];
-      for (let i = 0; i < 90; i++) { // kubah bintang di sekeliling
-        const a = i * 2.39996, e = .04 + ((i * 37) % 100) / 100 * .9, twinkle = .2 + (Math.sin(now / 500 + i) + 1) * .06;
+      for (let i = 0; i < 150; i++) { // kubah bintang di sekeliling
+        const a = i * 2.39996, e = .04 + ((i * 37) % 150) / 150 * .9, twinkle = .2 + (Math.sin(now / 500 + i) + 1) * .06;
         list.push(dot([focus.x + Math.cos(a) * Math.cos(e) * 46, focus.y + Math.sin(e) * 46, focus.z + Math.sin(a) * Math.cos(e) * 46], twinkle, '#ffffff'));
       }
       if (now > nextAt) {
-        nextAt = now + (watching ? 9000 : 24000);
-        star = { at: now, yaw: yaw + (Math.random() - .5) * .3, e: up + .2 + Math.random() * .12, data: written.length ? pick() : null };
+        nextAt = now + (area ? 9000 : 7000);
+        star = { at: now, yaw: yaw + (Math.random() - .5) * .3, e: up + .2 + Math.random() * .12, data: area && written.length ? pick() : null };
         if (star.data) { shown = star.data.id; hideAt = now + 8000; caption.hidden = true; }
       }
       if (star) {
@@ -50,7 +53,7 @@ export function createSky(root) {
           caption.hidden = false;
         }
       }
-      if (now >= hideAt) caption.hidden = true;
+      if (now >= hideAt || !area) caption.hidden = true;
       return list;
     },
     soon() { nextAt = performance.now() + 1200; },

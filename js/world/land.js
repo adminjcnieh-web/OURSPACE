@@ -6,10 +6,16 @@ export const WHEEL = { x: 48, z: -3, y: 6, r: 5 };
 export const RIDE_TIME = 30;
 export const PLACES = {
   rumah: ['🏡 Rumah & kebun', 0, 2], pantai: ['🏖️ Pantai', 0, 51], hutan: ['🏕️ Hutan kemah', -44, 2],
-  pasar: ['🎡 Pasar malam', 48, .5], bunga: ['🌸 Padang bunga', 0, -38], bintang: ['🌠 Bukit Bintang', -34, -33],
+  pasar: ['🎡 Pasar malam', 48, .5], bunga: ['🌸 Padang bunga', 0, -38], bintang: ['🌠 Bukit Bintang', -34, -32],
+  air: ['🏊 Waterpark', 45, 15.5, 2.36], samsak: ['🥊 Samsak mantan', 6, 1],
 };
 // tinggi tanah: dataran di atas, tangga turun (z 38..47), lalu pantai
-export const heightAt = (z) => (z <= 38 ? 0 : z >= 47 ? -4 : (-4 * (z - 38)) / 9);
+export const HILL = [-34, -36];
+// Bukit Bintang: bukit bertingkat setinggi 3, puncaknya datar
+export const heightAt = (x, z) => {
+  if (z > 38) return z >= 47 ? -4 : (-4 * (z - 38)) / 9;
+  return Math.max(0, Math.min(3, (12 - Math.hypot(x - HILL[0], z - HILL[1])) / 2));
+};
 export const clampLand = (x, z) => [Math.max(-60, Math.min(60, x)), Math.max(-55, Math.min(62, z))];
 export const nearSea = (x, z) => z > 57.5;
 export const seaTarget = (x, z) => [x, 64.5];
@@ -43,10 +49,11 @@ const path = (points, lift) => points.slice(1).forEach(([x2, z2], i) => {
 path([[0, 8], [-3, 18], [3, 28], [0, 37.5]], .03);
 path([[-2.5, 1], [-14, 3], [-27, -2], [-40, 1]], .036);
 path([[2.5, 1.5], [15, 3], [28, -2], [41, 2]], .042);
+path([[14, 3], [20, 9], [25, 14]], .058);
 path([[0, -10.5], [-2, -22], [2, -32], [0, -38]], .048);
 path([[-2, -23], [-16, -27], [-26, -31], [-33, -34]], .054);
 const pine = (x, z, s) => still.push(tube(x, .5 * s, z, .4 * s, s, .4 * s, '#78350f'),
-  cone(x, 1.5 * s, z, 2.3 * s, 1.6 * s, '#166534'), cone(x, 2.4 * s, z, 1.8 * s, 1.5 * s, '#15803d'), cone(x, 3.2 * s, z, 1.2 * s, 1.3 * s, '#16a34a'));
+  cone(x, 1.5 * s, z, 2.3 * s, 1.6 * s, '#166534'), cone(x, 2.4 * s, z, 1.8 * s, 1.5 * s, '#15803d'), cone(x, 3.2 * s, z, 1.2 * s, 1.3 * s, '#16a34a')) && still.slice(-4).forEach((b) => { b[10] = 1; });
 const rand = (i) => { const n = Math.sin(i * 127.1) * 43758.5453; return n - Math.floor(n); };
 // hutan lebat di jalan menuju pantai (dari rumah, pantainya tidak kelihatan)
 for (let i = 0; i < 90; i++) {
@@ -54,7 +61,7 @@ for (let i = 0; i < 90; i++) {
   pine(way + side * (3.2 + rand(i + 99) * 17), z, .9 + rand(i + 7) * .6);
 }
 // pepohonan pembatas di antara tempat-tempat
-const clear = [[0, 0, 17], [-48, 0, 12], [48, -1, 12], [0, -44, 13], [-34, -36, 7]];
+const clear = [[0, 0, 17], [-48, 0, 12], [48, -1, 12], [0, -44, 13], [-34, -36, 13], [34, 23, 17], [27, 12, 6]];
 for (let i = 0; i < 260; i++) {
   const x = -60 + rand(i + 300) * 120, z = -56 + rand(i + 900) * 91;
   const road = (Math.abs(z - 1) < 6 && Math.abs(x) < 46) || (Math.abs(x) < 6) || (z < -18 && z > -40 && x > -34 && x < 3);
@@ -106,18 +113,32 @@ for (let i = 0; i <= 16; i++) { // lengkung bunga
   still.push(ball(Math.cos(a) * 1.9, Math.sin(a) * 2.6 + .3, -19.5, .55, .55, .55, i % 2 ? '#f43f5e' : '#f9a8d4', .3));
 }
 
-// Bukit Bintang: tikar, teropong
-export const HILL = [-34, -36];
-from = still.length;
-still.push(tube(-18, .014, -19, 9, .01, 9, '#3f6212'), tube(-18, .03, -19, 6, .02, 6, '#4d7c0f'), box(-18, .07, -19, 3, .04, 2, '#7c3aed'), box(-18, .1, -19, 3, .04, .3, '#f9a8d4'),
-  tube(-20.4, .7, -20, .14, 1.4, .14, '#475569'), box(-20.4, 1.55, -20, .35, .35, 1.4, '#e2e8f0'), ball(-20.4, 1.55, -20.75, .45, .45, .2, '#38bdf8', .5));
-for (let i = 0; i < 8; i++) still.push(ball(-18 + Math.cos(i * .785) * 3.6, .25, -19 + Math.sin(i * .785) * 3.6, .3, .3, .3, '#fef08a', 1));
-for (let i = from; i < still.length; i++) { still[i][0] -= 16; still[i][2] -= 17; }
+for (let i = from; i < still.length; i++) still[i][2] -= 21; // padang bunga digeser ke utara
+
+// Bukit Bintang
+for (let i = 0; i < 6; i++) still.push(tube(HILL[0], .25 + i * .5, HILL[1], 23 - i * 2, .5, 23 - i * 2, i % 2 ? '#3f8f46' : '#4aa354'));
+{
+  const [hx, hz] = HILL, top = 3;
+  still.push(tube(hx, top + .02, hz, 9, .03, 9, '#65a30d'));
+  for (const k of [-.8, .8]) { // dua bantal duduk, jelas tempatnya
+    still.push(tube(hx + k, top + .14, hz + .6, 1.3, .22, 1.3, k < 0 ? '#ec4899' : '#8b5cf6'), tube(hx + k, top + .27, hz + .6, .7, .08, .7, '#fde68a', .4));
+  }
+  still.push(box(hx, top + .09, hz - .7, 3.4, .06, 1, '#f9a8d4'));
+  for (let i = 0; i < 12; i++) { // lingkaran lentera
+    const a = (i / 12) * Math.PI * 2 + .26, x = hx + Math.cos(a) * 5.2, z = hz + Math.sin(a) * 5.2;
+    still.push(tube(x, top + .4, z, .1, .8, .1, '#78350f'), ball(x, top + .95, z, .36, .42, .36, i % 2 ? '#fde68a' : '#f9a8d4', 1));
+  }
+  still.push(tube(hx + 3.2, top + .7, hz - 1.5, .14, 1.4, .14, '#475569'), box(hx + 3.2, top + 1.55, hz - 1.5, .35, .35, 1.4, '#e2e8f0'), ball(hx + 3.2, top + 1.55, hz - 2.25, .45, .45, .2, '#38bdf8', .5));
+  for (let i = 0; i <= 14; i++) { // gerbang di kaki bukit, ujung jalan
+    const a = (i / 14) * Math.PI;
+    still.push(ball(hx + 8.6 + Math.cos(a) * 1.4, heightAt(hx + 8.6, hz + 2.4) + Math.sin(a) * 2.8, hz + 2.4 + Math.cos(a) * 1.4, .45, .45, .45, '#fde047', 1));
+  }
+}
 // ayunan di padang bunga
 export const SWING = [5, -44];
 for (const k of [-1.3, 1.3]) still.push(tube(5 + k, 1.6, -44, .2, 3.2, .2, '#92400e'));
 still.push(box(5, 3.2, -44, 2.9, .2, .25, '#92400e'));
-export const swingSeat = (z, y) => [box(5, y, z, 1.3, .12, .6, '#f472b6'), box(4.4, (y + 3.2) / 2, (z - 23) / 2, .06, 3.2 - y, .06, '#e5e7eb'), box(5.6, (y + 3.2) / 2, (z - 23) / 2, .06, 3.2 - y, .06, '#e5e7eb')];
+export const swingSeat = (z, y) => [box(5, y, z, 1.3, .12, .6, '#f472b6'), box(4.4, (y + 3.2) / 2, (z - 44) / 2, .06, 3.2 - y, .06, '#e5e7eb'), box(5.6, (y + 3.2) / 2, (z - 44) / 2, .06, 3.2 - y, .06, '#e5e7eb')];
 
 // ---------- tidur ----------
 export const BED = [-7.6, -6.6];
@@ -132,7 +153,25 @@ export function sleepBoxes(second, shirt, hair, hasBed, t) {
   ];
 }
 
-for (let i = from; i < still.length; i++) still[i][2] -= 21;
+
+// pohon di antara kamera dan pemain tidak digambar
+export function blocksView(b, eye, focus) {
+  if (!b[10]) return false;
+  const dx = focus.x - eye[0], dz = focus.z - eye[2], len = dx * dx + dz * dz || 1;
+  const k = Math.max(0, Math.min(.85, ((b[0] - eye[0]) * dx + (b[2] - eye[2]) * dz) / len));
+  return Math.hypot(b[0] - eye[0] - dx * k, b[2] - eye[2] - dz * k) < 2;
+}
+// pegunungan jauh di utara, timur, dan barat (selatan laut)
+export function farBoxes(focus, night) {
+  const list = [];
+  for (let i = 0; i < 26; i++) {
+    const a = Math.PI * .95 + (i / 25) * Math.PI * 1.1, d = 66 + (i % 3) * 7;
+    const x = focus.x + Math.cos(a) * d, z = focus.z + Math.sin(a) * d, h = 11 + ((i * 7) % 11);
+    list.push(cone(x, h / 2 - 1, z, 20 + (i % 4) * 3, h, night ? '#3b2f7a' : i % 2 ? '#6d8fd6' : '#7ba0e0', .55));
+    if (i % 3 === 0) list.push(cone(x, h - 2.4, z, 5.6, 2.9, night ? '#a5b4fc' : '#ffffff', .6));
+  }
+  return list;
+}
 
 export function landBoxes(time, night) {
   const t = time / 1000, list = still.slice();

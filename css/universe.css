@@ -159,3 +159,18 @@ body:has(.viewer.world) #toasts { z-index: 50; }
 .sg-caption[hidden] { display: none; }
 .w-talk { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 2; display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 20px; background: #000b; color: #fff; font-size: .8rem; white-space: nowrap; }
 .w-talk button { padding: 4px 10px; border-radius: 14px; background: #fff3; color: #fff; }
+
+/* balap, samsak, tebak-tebakan, video bukti */
+.race { display: block; width: 100%; max-width: 300px; margin: 8px auto; border-radius: 16px; touch-action: none; }
+.race-pad { display: flex; gap: 10px; max-width: 300px; margin: 0 auto 8px; }
+.race-pad button { flex: 1; font-size: 1.6rem; padding: 16px; touch-action: none; user-select: none; }
+.punch-stage { position: relative; height: 300px; display: flex; justify-content: center; border-top: 8px solid #475569; touch-action: manipulation; user-select: none; }
+.bag { width: 130px; height: 230px; margin-top: 30px; border-radius: 45px; background: linear-gradient(90deg, #7f1d1d, #ef4444 45%, #7f1d1d); color: #fff; transform-origin: 50% -30px; position: relative; display: grid; place-items: center; align-content: center; gap: 10px; }
+.bag::before { content: ''; position: absolute; top: -30px; left: 50%; width: 4px; height: 30px; background: #94a3b8; }
+.bag span { font-weight: 800; font-size: 1.3rem; background: #fff; color: #111; padding: 4px 8px; border-radius: 6px; }
+.bag b { font-size: 2.4rem; }
+.pow { position: absolute; font-style: normal; font-weight: 800; pointer-events: none; animation: rise .2s; text-shadow: 0 2px 6px #000; }
+.quiz-options { display: grid; gap: 8px; margin-bottom: 10px; }
+.quiz-options .right { background: #16a34a; color: #fff; }
+.quiz-options .wrong { background: #dc2626; color: #fff; }
+.proof-view { width: 100%; max-height: 50vh; background: #000; border-radius: 14px; }

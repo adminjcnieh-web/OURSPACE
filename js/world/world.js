@@ -7,7 +7,9 @@ import { petBoxes } from './creatures.js';
 import { houseBoxes, blocked, inside, HOUSE } from './house.js';
 import { actionBoxes } from './actions.js';
 import { createEngine } from './engine.js';
-import { heightAt, clampLand, PLACES, RIDE_TIME, landBoxes, blockedLand, nearSea, seaTarget, ridePos, gondola, heartSpots, WHEEL, HILL, SWING, swingSeat, BED, sleepBoxes } from './land.js';
+import { heightAt, clampLand, PLACES, RIDE_TIME, landBoxes, blockedLand, nearSea, seaTarget, ridePos, gondola, heartSpots, blocksView, farBoxes, WHEEL, HILL, SWING, swingSeat, BED, sleepBoxes } from './land.js';
+import { inPool, SLIDE, BAG, SINK, parkBoxes, swimBoxes, slidePos, splash, bagBoxes } from './fun.js';
+import { sendPush } from '../notifications/notifications.js';
 import { createSky } from './stargaze.js';
 import { startTalk } from './talk.js';
 import { worldBoxes, avatarBoxes, sitBoxes, lookNumber, heart, LIGHTS, phaseOf, FOUNTAIN, SPOTS, POND, FURNITURE, LOOKS } from './scene.js';
@@ -19,11 +21,11 @@ const fresh = () => ({ coins: 30, furn: {}, plots: {}, bag: {}, look: {} });
 export function openWorld() {
   const me = S.user.uid, partner = S.partnerId, second = S.room.memberIds[1] === me;
   const canvas = h('canvas'), stick = h('div.w-stick', {}, h('i')), actions = h('div.w-actions'), coins = h('b.w-coins');
-  const tags = [h('span.w-tag'), h('span.w-tag')], note = h('div.w-note');
-  const emotes = h('div.w-emotes', {}, [['jump', '⤴️'], ['dance', '💃'], ['love', '💗']].map(([k, icon]) => h('button', {
-    'aria-label': k, onclick: () => { if (asleep(me) || self.emote?.k === 'sit') return; self.emote = { k, at: Date.now() }; sentAt = 0; sent = ''; navigator.vibrate?.(30); },
+  const tags = [h('span.w-tag'), h('span.w-tag')], bagTag = h('span.w-tag', {}, 'MANTAN'), note = h('div.w-note');
+  const emotes = h('div.w-emotes', {}, [['hug', '🤗'], ['jump', '⤴️'], ['dance', '💃'], ['love', '💗']].map(([k, icon]) => h('button', {
+    'aria-label': k, onclick: () => { if (asleep(me) || self.emote?.k === 'sit' || sliding() >= 0) return; if (k === 'hug') return hug(); self.emote = { k, at: Date.now() }; sentAt = 0; sent = ''; navigator.vibrate?.(30); },
   }, icon)));
-  const root = h('div.viewer.world', {}, canvas, ...tags, stick, actions, note, emotes,
+  const root = h('div.viewer.world', {}, canvas, ...tags, bagTag, stick, actions, note, emotes,
     h('div.w-top', {}, h('button.icon', { 'aria-label': 'Tutup', onclick: close }, '✕'), coins,
       h('button.icon', { 'aria-label': 'Peta', onclick: travel }, '🗺️'), h('button.icon', { onclick: () => run(wardrobe) }, '👕'), h('button.icon', { onclick: bag }, '🎒')));
   document.body.append(root);
@@ -42,7 +44,7 @@ export function openWorld() {
   const other = { x: second ? -1 : 1, z: 2, r: Math.PI, moving: false, tx: null, seen: 0 };
   const move = { x: 0, y: 0 };
   const buddy = { x: self.x + 1, z: 3, r: Math.PI, moving: false };
-  let phase = '', door = 0, claiming = -1, talk = null, pitch = 0, moveYaw = 0;
+  let phase = '', door = 0, claiming = -1, hitAt = -1e9, hits = 0, talk = null, pitch = 0, moveYaw = 0;
   const asleep = (id) => (state.sleep?.[id]?.until > Date.now() ? state.sleep[id] : null);
   const today = () => new Date().toLocaleDateString('sv');
   const found = () => (state.found?.day === today() ? state.found.ids : {});
@@ -68,6 +70,14 @@ export function openWorld() {
       if (stamp && stamp !== other.stamp) {
         other.stamp = stamp;
         if (Date.now() - p.e.at < 60000) other.emote = { ...p.e, at: Date.now() };
+        // dipeluk: avatarku ikut membalas pelukan
+        const free = !asleep(me) && self.emote?.k !== 'sit' && !(self.emote?.k === 'hug' && Date.now() - self.emote.at < 6000);
+        if (p.e.k === 'hug' && Date.now() - p.e.at < 8000 && free) {
+          self.r = Math.atan2(p.x - self.x, p.z - self.z);
+          animate('hug');
+          toast(`🤗 ${nameOf(partner)} memelukmu`);
+          navigator.vibrate?.([80, 60, 200]);
+        }
       }
     }),
   ];
@@ -120,10 +130,10 @@ export function openWorld() {
   }
   function travel() {
     if (asleep(me)) return toast('Sstt… kamu lagi tidur 😴');
-    const m = modal('🗺️ Mau ke mana?', h('div.menu', {}, Object.values(PLACES).map(([text, x, z]) => h('button', {
+    const m = modal('🗺️ Mau ke mana?', h('div.menu', {}, Object.values(PLACES).map(([text, x, z, view]) => h('button', {
       onclick: () => {
         clearTimeout(fishing?.timer); fishing = null; self.emote = null; note.textContent = '';
-        self.x = x + (second ? 1 : -1); self.z = z; yaw = moveYaw = z > 40 ? Math.PI : 0; pitch = 0; buddy.x = self.x - 1.8; buddy.z = z - .6; sentAt = 0; sent = '';
+        self.x = x + (second ? 1 : -1); self.z = z; yaw = moveYaw = view ?? (z > 40 ? Math.PI : 0); pitch = 0; buddy.x = self.x - 1.8; buddy.z = z - .6; sentAt = 0; sent = '';
         m.close();
       },
     }, text))));
@@ -141,6 +151,31 @@ export function openWorld() {
     })).finally(() => { claiming = -1; });
   }
 
+  // ---------- peluk, seluncur, samsak ----------
+  const sliding = () => (self.emote?.k === 'slide' ? (Date.now() - self.emote.at) / 1000 : -1);
+  function hug() {
+    if (Date.now() - other.seen > 45000 || asleep(partner)) {
+      sendPush('message', '🤗 memelukmu');
+      animate('hug');
+      return toast(`${nameOf(partner)} lagi nggak di dunia. Peluknya dikirim lewat notif 🤗`);
+    }
+    // hampiri lalu peluk
+    const dx = self.x - other.x, dz = self.z - other.z, d = Math.hypot(dx, dz) || 1;
+    self.x = other.x + (dx / d) * .62; self.z = other.z + (dz / d) * .62; self.r = Math.atan2(-dx, -dz);
+    animate('hug');
+    navigator.vibrate?.(120);
+  }
+  function punch() {
+    face(BAG);
+    animate('punch');
+    hitAt = performance.now(); hits++;
+    navigator.vibrate?.(40);
+    note.textContent = `${['BUGH!', 'DUAR!', 'PLAK!', 'JEDER!'][hits % 4]} 🥊 ${hits} pukulan`;
+  }
+  function slide() {
+    animate('slide');
+    self.x = SLIDE.ladder[0]; self.z = SLIDE.ladder[1]; yaw = moveYaw = 2.2; pitch = 0;
+  }
   // ---------- tidur ----------
   const clock = (ms) => new Date(ms).toLocaleTimeString('id', { hour: '2-digit', minute: '2-digit' });
   async function sleep() {
@@ -159,7 +194,7 @@ export function openWorld() {
   }
   function stand() { self.emote = null; pitch = 0; sentAt = 0; sent = ''; }
   function gaze() {
-    sit(HILL[0], HILL[1], Math.PI, .25, { gaze: true });
+    sit(HILL[0] + (second ? .8 : -.8), HILL[1] + .6, Math.PI, .4, { gaze: true });
     yaw = 0; pitch = .12; sky.soon();
     if (phase !== 'malam') toast('Bintang jatuhnya muncul malam, mulai jam 6 sore 🌙');
   }
@@ -175,9 +210,13 @@ export function openWorld() {
 
   function choices() {
     if (asleep(me)) return [];
+    if (sliding() >= 0) return [];
+    if (near(BAG, 2.6)) return [['🥊 Pukul mantan', punch]];
+    if (near(SLIDE.ladder, 3)) return [['🛝 Meluncur!', slide]];
     if (self.emote?.k === 'sit') return [...(self.emote.gaze ? [['✍️ Tulis harapan', () => sky.write()]] : []), ['🧍 Berdiri', stand]];
-    if (near(HILL, 3.2)) return [['🔭 Duduk lihat bintang', gaze]];
-    const seat = SEATS.find(([at, , , , , , , need]) => near(at, 1.2) && (!need || state.furn[need]));
+    if (near(HILL, 9)) return [['🔭 Duduk lihat bintang', gaze]];
+    const dist = ([x, z]) => Math.hypot(self.x - x, self.z - z);
+    const seat = SEATS.filter(([at, , , , , , , need]) => dist(at) < 2.3 && (!need || state.furn[need])).sort((a, b) => dist(a[0]) - dist(b[0]))[0];
     if (seat) return [[seat[7] === 'sofa' && state.furn.tv ? '📺 Nonton TV berdua' : seat[1], () => sit(...seat.slice(2, 7))], ...(inside(self) ? [['🛒 Hias rumah', shop]] : [])];
     if (inside(self) && near(BED, 1.8)) return [['😴 Tidur', sleep], ['🛒 Hias rumah', shop]];
     if (riding(self) >= 0) return [['⬇️ Turun', () => { self.emote = null; sentAt = 0; sent = ''; note.textContent = ''; }]];
@@ -293,11 +332,14 @@ export function openWorld() {
     const ix = move.x + (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), iy = move.y + (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0);
     const bed = asleep(me);
     if (bed) { self.x = BED[0] + (second ? .9 : -.3); self.z = -5; self.emote = null; }
-    self.moving = !bed && Math.hypot(ix, iy) > .15;
+    if (sliding() >= SLIDE.time) { // mendarat di kolam
+      self.emote = null; self.x = SLIDE.end[0]; self.z = SLIDE.end[2]; sentAt = 0; sent = '';
+    }
+    self.moving = !bed && sliding() < 0 && Math.hypot(ix, iy) > .15;
     if (self.moving) {
       if (stickId === null && !Object.values(keys).some(Boolean)) moveYaw = yaw;
       const vx = ix * Math.cos(moveYaw) + iy * Math.sin(moveYaw), vz = -ix * Math.sin(moveYaw) + iy * Math.cos(moveYaw);
-      let x = self.x + vx * 6.2 * dt, z = self.z + vz * 6.2 * dt;
+      let x = self.x + vx * (inPool(self.x, self.z) ? 3.6 : 6.2) * dt, z = self.z + vz * (inPool(self.x, self.z) ? 3.6 : 6.2) * dt;
       [x, z] = clampLand(x, z);
       const wet = (a, b) => Math.abs(a - POND.x) < POND.w / 2 && Math.abs(b - POND.z) < POND.d / 2;
       const wall = (a, b) => blocked(a, b) || blockedLand(a, b) || Math.hypot(a - FOUNTAIN[0], b - FOUNTAIN[1]) < 1.5;
@@ -305,7 +347,7 @@ export function openWorld() {
       if (!wet(self.x, z) && !wall(self.x, z)) self.z = z;
       self.r = Math.atan2(vx, vz);
       // kamera pelan-pelan ikut ke arah jalan
-      if (lookId === null && !inside(self)) {
+      if (lookId === null && !inside(self) && iy < .5) { // jalan mundur: kamera diam
         const turn = Math.atan2(Math.sin(self.r + Math.PI - yaw), Math.cos(self.r + Math.PI - yaw));
         yaw += turn * Math.min(1, dt * 1.3);
       }
@@ -337,7 +379,8 @@ export function openWorld() {
     const seated = self.emote?.k === 'sit';
     const big = !up && Math.hypot(self.x - WHEEL.x, self.z - WHEEL.z) < 13; // dekat bianglala: mundur & dongak
     const reach = home ? 5.6 : up ? 9 : big ? 10 : 6.8;
-    const focus = up || (bed ? { x: -8, y: 0, z: -8.6 } : { x: self.x, y: heightAt(self.z), z: self.z });
+    const chute = sliding() >= 0 ? slidePos(sliding()) : null;
+    const focus = up || chute || (bed ? { x: -8, y: 0, z: -8.6 } : { x: self.x, y: heightAt(self.x, self.z), z: self.z });
     const high = home ? 6.8 : up ? 3 : seated ? 2.8 : 4.2;
     const tilt = bed ? 0 : big ? pitch + .2 : pitch, rise = home ? 1.3 : 1.8;
     const eye = [focus.x + Math.sin(yaw) * reach, focus.y + Math.max(.9, high - Math.max(0, tilt) * 2.6 - Math.min(0, tilt) * 6), focus.z + Math.cos(yaw) * reach];
@@ -348,19 +391,32 @@ export function openWorld() {
     door += ((atDoor ? 1 : 0) - door) * Math.min(1, dt * 6);
     // hanya gambar yang dekat pemain supaya tetap ringan (benda besar selalu digambar)
     const night = phase === 'malam';
-    let boxes = [...worldBoxes(state, now, night, focus), ...landBoxes(now, night), ...houseBoxes(hidden, eye, door, night)]
-      .filter((b) => b[1] > 7 || b[3] > 8 || b[5] > 8 || Math.hypot(b[0] - focus.x, b[2] - focus.z) < 36);
-    const at_ = (list, z) => { const y = heightAt(z); return y ? list.map((b) => [b[0], b[1] + y, ...b.slice(2)]) : list; };
+    let boxes = [...worldBoxes(state, now, night, focus), ...landBoxes(now, night), ...houseBoxes(hidden, eye, door, night), ...parkBoxes(now), ...bagBoxes(hitAt, now)]
+      .filter((b) => b[1] > 7 || b[3] > 8 || b[5] > 8 || Math.hypot(b[0] - focus.x, b[2] - focus.z) < 36)
+      .filter((b) => !blocksView(b, eye, focus)).concat(farBoxes(focus, night));
+    const at_ = (list, x, z) => { const y = heightAt(x, z); return y ? list.map((b) => [b[0], b[1] + y, ...b.slice(2)]) : list; };
     const person = (a, look, isSecond) => {
+      if (a.emote?.k === 'slide') { // duduk meluncur
+        const age = (Date.now() - a.emote.at) / 1000;
+        if (age < SLIDE.time) {
+          const p = slidePos(age);
+          boxes.push(...splash(age));
+          return boxes.push(...sitBoxes({ ...a, x: p.x, z: p.z, r: -Math.PI / 2 + .5 }, look, isSecond, now, p.y + (p.done ? -.5 : .15)));
+        }
+      }
+      if (inPool(a.x, a.z) && riding(a) < 0 && a.emote?.k !== 'sit') { // berenang
+        const bob = Math.sin(now / 260 + (isSecond ? 2 : 0)) * .07;
+        return boxes.push(...avatarBoxes({ ...a, moving: false }, look, isSecond, now).slice(1).map((b) => [b[0], b[1] - SINK + bob, ...b.slice(2)]), ...swimBoxes(a, a.moving, now));
+      }
       if (a.emote?.k === 'sit') {
         const e = a.emote, sway = e.swing ? Math.sin(now / 450) : 0;
         const at = { ...a, z: a.z + sway * 1.1 }, seat = e.seat + Math.abs(sway) * .35;
         if (e.swing) boxes.push(...swingSeat(at.z, seat - .12));
         if (e.food) boxes.push(...heart(a.x, 2.7 + Math.sin(now / 250) * .1, a.z, .3));
-        return boxes.push(...at_(sitBoxes(at, look, isSecond, now, seat), a.z));
+        return boxes.push(...at_(sitBoxes(at, look, isSecond, now, seat), a.x, a.z));
       }
       const age = riding(a);
-      if (age < 0) return boxes.push(...at_([...avatarBoxes(a, look, isSecond, now), ...actionBoxes(a, now)], a.z));
+      if (age < 0) return boxes.push(...at_([...avatarBoxes(a, look, isSecond, now), ...actionBoxes(a, now)], a.x, a.z));
       const p = ridePos(age, isSecond);
       boxes.push(...gondola(p), ...sitBoxes({ ...a, x: p.x, z: p.z, r: 0 }, look, isSecond, now, p.y + 1.05));
     };
@@ -372,33 +428,37 @@ export function openWorld() {
     heartSpots(today()).forEach(([x, z], i) => {
       if (found()[i]) return;
       if (claiming < 0 && !up && Math.hypot(self.x - x, self.z - z) < 1.2) claim(i);
-      if (Math.hypot(x - focus.x, z - focus.z) < 36) boxes.push(...heart(x, heightAt(z) + 1 + Math.sin(now / 350 + i) * .18, z, .7));
+      if (Math.hypot(x - focus.x, z - focus.z) < 36) boxes.push(...heart(x, heightAt(x, z) + 1 + Math.sin(now / 350 + i) * .18, z, .7));
     });
     if (pet) { // hewan kita ikut jalan, masuk rumah lewat pintu
       const goal = inside(buddy) === home ? self : { x: HOUSE.door, z: HOUSE.z2 + (home ? -.9 : .9) };
       const through = Math.abs(buddy.x - HOUSE.door) < .5 && Math.abs(buddy.z - HOUSE.z2) < 1.2 && inside(buddy) !== home;
       let tx = through ? HOUSE.door : goal.x, tz = through ? HOUSE.z2 + (home ? -1.4 : 1.4) : goal.z;
       const side = goal === self && self.emote?.k === 'sit'; // saat duduk, pet minggir supaya tidak menutupi
+      if (inPool(tx, tz)) { tx = 24.6; tz = Math.max(17, Math.min(29, self.z)); } // pet tunggu di pinggir kolam
       if (side) { tx = self.x + Math.cos(self.r) * 1.9; tz = self.z - Math.sin(self.r) * 1.9; }
       const dx = tx - buddy.x, dz = tz - buddy.z, gap = Math.hypot(dx, dz), keep = goal === self && self.emote?.k !== 'sit' ? 1.6 : 0;
       buddy.moving = gap > keep + .05;
       if (buddy.moving) { const go = Math.min(gap - keep, 6.2 * dt); buddy.x += (dx / gap) * go; buddy.z += (dz / gap) * go; buddy.r = Math.atan2(dx, dz); }
-      boxes.push(...at_(petBoxes(buddy, pet.species, pet.wear, now), buddy.z));
+      boxes.push(...at_(petBoxes(buddy, pet.species, pet.wear, now), buddy.x, buddy.z));
     }
     if (online && !bed && Math.hypot(self.x - other.x, self.z - other.z) < 2.2) { // berdekatan: muncul hati
       for (let i = 0; i < 3; i++) {
         const p = (now / 1800 + i / 3) % 1;
-        boxes.push(...heart((self.x + other.x) / 2 + Math.sin(now / 400 + i) * .3, heightAt(self.z) + 2.6 + p * 1.5, (self.z + other.z) / 2, .5 * (1 - p)));
+        boxes.push(...heart((self.x + other.x) / 2 + Math.sin(now / 400 + i) * .3, heightAt(self.x, self.z) + 2.6 + p * 1.5, (self.z + other.z) / 2, .5 * (1 - p)));
       }
     }
-    boxes = boxes.concat(sky.boxes(now, eye, focus, yaw, Math.atan2(target[1] - eye[1], reach), !!self.emote?.gaze, night));
+    boxes = boxes.concat(sky.boxes(now, eye, focus, yaw, Math.atan2(target[1] - eye[1], reach), !!self.emote?.gaze, night, near(HILL, 10)));
     // mic nyala otomatis selama duduk di api unggun
     if (self.emote?.fire && !talk) talk = startTalk(root, me, partner, !second, nameOf(partner));
     else if (!self.emote?.fire && talk) { talk(); talk = null; }
     engine.render(boxes, eye, target, LIGHTS[phase]);
+    const sign = Math.hypot(self.x - BAG[0], self.z - BAG[1]) < 16 && engine.project(BAG[0], 2.75, BAG[1]);
+    bagTag.hidden = !sign;
+    if (sign) bagTag.style.transform = `translate(${sign[0]}px, ${sign[1]}px) translate(-50%, -100%)`;
     const napping = asleep(partner);
     [[self, bed ? 'Kamu 💤' : 'Kamu', true, bed && (second ? -7.45 : -8.55)], [other, `${nameOf(partner)}${napping ? ' 💤' : ''}`, online || !!napping, napping && (second ? -8.55 : -7.45)]].forEach(([a, name, show, pillow], i) => {
-      const at = riding(a) >= 0 ? ridePos(riding(a), (i === 0) === second) : { x: a.x, y: heightAt(a.z), z: a.z };
+      const at = i === 0 && chute ? chute : riding(a) >= 0 ? ridePos(riding(a), (i === 0) === second) : { x: a.x, y: heightAt(a.x, a.z), z: a.z };
       const p = show && (pillow ? engine.project(pillow, 1.9, -7.9) : engine.project(at.x, at.y + (riding(a) >= 0 ? 3.3 : 2.85), at.z));
       tags[i].hidden = !p;
       if (p) { tags[i].textContent = name; tags[i].style.transform = `translate(${p[0]}px, ${p[1]}px) translate(-50%, -100%)`; }
@@ -425,11 +485,11 @@ export function openWorld() {
   }
   // pertama kali masuk: pilih karakter dulu
   getDoc(stateRef).then((s) => { if (!closed && s.data()?.look?.[me]?.gender === undefined) run(wardrobe); });
-  note.textContent = 'Geser bulatan untuk jalan. Geser layar untuk memutar kamera.';
-  setTimeout(() => { if (note.textContent.startsWith('Geser')) note.textContent = ''; }, 6000);
+  note.textContent = new Date().getHours() >= 18 || new Date().getHours() < 5 ? '🌠 Mau lihat bintang? Tekan 🗺️ lalu Bukit Bintang' : 'Geser bulatan untuk jalan. Geser layar untuk memutar kamera.';
+  setTimeout(() => { if (/^(Geser|🌠)/.test(note.textContent)) note.textContent = ''; }, 6000);
   raf = requestAnimationFrame(frame);
 }
 
 export const worldCard = () => h('div.card', {}, h('h4', {}, '🏡 Dunia Kita (3D)'),
-  h('p.muted', {}, 'Pulau luas: pantai, hutan kemah, bianglala, padang bunga, cari 10 hati, lihat bintang jatuh, tidur berdua, hias rumah, berkebun, dan mancing. Pasanganmu muncul kalau dia juga sedang masuk.'),
+  h('p.muted', {}, 'Pulau luas: pantai, hutan kemah, bianglala, padang bunga, cari 10 hati, waterpark, samsak, peluk, lihat bintang jatuh, tidur berdua, hias rumah, berkebun, dan mancing. Pasanganmu muncul kalau dia juga sedang masuk.'),
   h('button.primary', { onclick: openWorld }, 'Masuk dunia'));

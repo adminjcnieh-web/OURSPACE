@@ -121,6 +121,8 @@ export function avatarBoxes(a, look, second, time) {
   const wave = emote === 'dance' ? .55 : emote === 'love' ? .35 : 0;
   const part = (dx, y, dz, sx, sy, sz, hex, shape = CUBE, glow = 0) => {
     if (reach && Math.abs(dx) > .45) { dz += .3; y += .08; dx *= .75; }
+    if (emote === 'hug' && Math.abs(dx) > .45) { dz += .42; y += .12; dx *= .62; }
+    if (emote === 'punch' && Math.abs(dx) > .45 && (dx > 0) === (age * 10 % 2 < 1)) { dz += .65; y += .3; dx *= .5; }
     if (y > .7) { y -= bend; dz += bend; }
     return box(a.x + dx * c + dz * s, y + lift + (y > .7 ? Math.sin(t * 2.4) * .02 : 0), a.z - dx * s + dz * c, sx, sy, sz, hex, r, shape, glow);
   };
@@ -152,7 +154,7 @@ export function avatarBoxes(a, look, second, time) {
   if (hat === 'topi') list.push(part(0, 2.28, -.06, .86, .42, .82, '#2563eb', BALL), part(0, 2.2, .42, .56, .08, .42, '#1d4ed8', TUBE));
   if (hat === 'mahkota') list.push(part(0, 2.34, 0, .56, .18, .56, '#facc15', TUBE, .35), ...[[-.2, 0], [.2, 0], [0, .2], [0, -.2]].map(([x, z]) => part(x, 2.53, z, .18, .26, .18, '#facc15', CONE, .35)));
   if (hat === 'pita') list.push(part(.26, 2.3, .06, .34, .3, .18, '#f43f5e', BALL), part(.55, 2.3, .06, .3, .27, .16, '#fb7185', BALL), part(.4, 2.3, .14, .14, .14, .1, '#ffffff', BALL));
-  if (emote === 'love') for (let i = 0; i < 6; i++) {
+  if (emote === 'love' || emote === 'hug') for (let i = 0; i < 6; i++) {
     const p = (age * .8 + i / 6) % 1;
     list.push(...heart(a.x + Math.sin(i * 2.1) * .7 * p, 2.5 + p * 1.6, a.z + Math.cos(i * 2.1) * .7 * p, .28 * (1 - p * .5)));
   }

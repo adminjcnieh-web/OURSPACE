@@ -2,6 +2,7 @@
 import { ref, onSnapshot, setDoc } from '../core/firebase.js';
 import { h, run } from '../core/utils.js';
 import { S, nameOf, track } from '../core/state.js';
+import { recordProof } from './proof.js';
 
 const rand = (n) => Math.floor(Math.random() * n);
 const who = (id) => (id === S.user.uid ? 'Kamu' : nameOf(id));
@@ -117,19 +118,25 @@ export const fourRow = () => game('four', '🔴 Empat Sebaris', 'Jatuhkan koin. 
   });
 
 // ---------- Jujur atau Tantangan ----------
-const TRUTH = ['Kapan pertama kali kamu sadar suka sama dia?', 'Apa kebiasaan dia yang paling kamu suka?', 'Momen apa yang paling ingin kamu ulang bareng dia?',
-  'Apa yang bikin kamu cemburu?', 'Apa panggilan sayang yang diam-diam kamu mau?', 'Hal apa yang belum pernah kamu ceritakan ke dia?',
-  'Kalau bisa pergi berdua besok, mau ke mana?', 'Apa yang pertama kamu lihat dari dia?', 'Lagu apa yang mengingatkanmu ke dia?', 'Apa yang kamu harapkan dari kalian tahun depan?'];
-const DARE = ['Kirim voice note bilang kangen', 'Kirim selfie muka paling lucu', 'Nyanyikan satu lagu lewat voice note', 'Ketik 3 hal yang kamu suka dari dia',
-  'Ganti status jadi sesuatu tentang dia', 'Tirukan gaya bicaranya lewat voice note', 'Kirim foto langit sekarang', 'Tulis pantun buat dia',
-  'Telepon dia 1 menit', 'Puji dia pakai 5 emoji lalu jelaskan'];
-export const truthDare = () => game('tod', '💌 Jujur atau Tantangan', 'Gantian pilih kartu. Jawab atau lakukan di chat ya.',
+const TRUTH = ['Kenapa kamu sayang aku?', 'Siapa yang paling kamu sayang?', 'Apa yang bikin kamu jatuh cinta sama aku?', 'Hal apa dari aku yang paling kamu kangenin?',
+  'Pernah cemburu sama siapa? Ceritain!', 'Masih suka kepikiran mantan nggak? Jujur!', 'Kebiasaanku yang paling nyebelin apa?', 'Apa yang belum berani kamu bilang ke aku?',
+  'Pernah bohong apa ke aku?', 'Kalau kita berantem, kamu maunya aku ngapain?', 'Momen sama aku yang paling kamu ingat?', 'Kamu bayangin kita 5 tahun lagi gimana?',
+  'Pilih satu: aku, HP, atau makan? Kenapa?', 'Apa yang paling kamu takutin dari hubungan kita?'];
+const DARE = ['Pergi ke warung, jajan, terus kasih lihat jajanannya', 'Salim ke orang yang lebih tua di dekatmu', 'Ajak satu orang foto bareng (bilang dulu baik-baik)',
+  'Bilang "aku sayang kamu" keras-keras di teras rumah', 'Joget 10 detik tanpa musik', 'Nyanyi satu lagu buat aku', 'Minum segelas air sambil bilang kangen aku',
+  'Peluk bantal dan pura-pura itu aku', 'Bantu beres-beres satu hal di rumah', 'Tunjukin muka paling jelek', 'Bilang ke orang rumah "hari ini aku lagi bahagia"',
+  'Push up 5 kali sambil sebut namaku', 'Gambar muka aku di kertas', 'Beli atau ambil camilan, terus suapin ke kamera'];
+export const truthDare = () => game('tod', '💌 Jujur atau Tantangan', 'Gantian pilih kartu. Jujur dijawab di chat, tantangan dibuktikan pakai video pendek.',
   (a, b) => ({ players: [a, b], turn: a, card: '', kind: '', winner: '' }),
   (g, act) => {
     const mine = g.turn === S.user.uid;
-    const pick = (kind, list) => act((s) => ({ ...s, kind, card: list[rand(list.length)] }));
+    const pick = (kind, list) => act((s) => ({ ...s, kind, card: list.filter((c) => c !== s.card)[rand(list.length - 1)] }));
+    const done = () => act((s) => ({ ...s, card: '', kind: '', turn: s.players.find((id) => id !== s.turn) }));
+    const dare = g.kind === 'Tantangan';
     return [h('p.muted', {}, turnText(g)),
       g.card && h('div.card.tod', {}, h('small', {}, g.kind), h('h3', {}, g.card)),
       mine && !g.card && h('div.row', {}, h('button.primary', { onclick: () => pick('Jujur', TRUTH) }, '🤍 Jujur'), h('button.primary', { onclick: () => pick('Tantangan', DARE) }, '🔥 Tantangan')),
-      mine && g.card && h('button.primary', { onclick: () => act((s) => ({ ...s, card: '', kind: '', turn: s.players.find((id) => id !== s.turn) })) }, 'Sudah ✅')];
+      mine && g.card && dare && h('button.primary', { onclick: () => run(async () => { if (await recordProof(`🔥 Tantangan: ${g.card}`)) done(); }) }, '🎥 Rekam bukti'),
+      mine && g.card && h('button.ghost', { onclick: done }, dare ? 'Selesai tanpa video' : 'Sudah dijawab ✅'),
+      mine && g.card && h('button.ghost', { onclick: () => pick(g.kind, dare ? DARE : TRUTH) }, '🔁 Ganti kartu')];
   });
