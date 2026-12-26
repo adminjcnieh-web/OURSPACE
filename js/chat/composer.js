@@ -106,7 +106,7 @@ export function createComposer() {
     const msg = baseMessage({ text, replyTo: takeReply() });
     input.value = ''; sync(); typing(null); lastTyping = 0;
     // tidak di-await agar tetap responsif saat offline; status "🕓" tampil di bubble
-    addDoc(col('messages'), msg).then(() => sendPush('message')).catch((e) => toast(errorText(e), 'error'));
+    addDoc(col('messages'), msg).then(() => sendPush('message', text)).catch((e) => toast(errorText(e), 'error'));
   }
 
   // ---------- media ----------
@@ -174,7 +174,7 @@ export function createComposer() {
       }));
       await batch.commit();
       ui.row.remove();
-      sendPush(done[0].kind === 'video' ? 'video' : 'photo');
+      sendPush(done[0].kind === 'video' ? 'video' : 'photo', text);
     } catch (e) {
       console.error(e);
       done.forEach((m) => removeFile(m.driveId).catch(() => {}));

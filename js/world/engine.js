@@ -5,7 +5,7 @@ void main() { float s = sin(ry), k = cos(ry); mat3 r = mat3(k, 0., -s, 0., 1., 0
   float d = max(dot(normal, normalize(vec3(.45, .8, .4))), 0.);
   vec3 lit = color * (amb * (.82 + .18 * normal.y) + sun * d);
   lit += sun * .12 * pow(1. - abs(dot(normal, normalize(eye - world))), 3.);
-  c = mix(mix(lit, color, glow), fog, smoothstep(18., 48., distance(world, eye)) * (1. - glow * .6));
+  c = mix(mix(lit, color, glow), fog, smoothstep(17., 38., distance(world, eye)) * (1. - glow * .6));
   gl_Position = vp * vec4(world, 1.); }`;
 const FS = 'precision mediump float; varying vec3 c; void main() { gl_FragColor = vec4(c, 1.); }';
 

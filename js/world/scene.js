@@ -34,11 +34,11 @@ const PIECES = {
   heart: [[-6.45, 2.1, -8.75, .6, .6, .1, '#ec4899'], [-5.75, 2.1, -8.75, .6, .6, .1, '#ec4899'], [-6.1, 1.7, -8.75, .7, .7, .1, '#ec4899']],
 };
 
-export function worldBoxes(state, time, night) {
+export function worldBoxes(state, time, night, sky) {
   const t = time / 1000;
   const list = [
     // pulau melayang
-    tube(0, -.5, 0, 27, 1, '#4ade80'), tube(0, -1.4, 0, 25.5, .8, '#8b5a2b'), tube(0, -2.6, 0, 20, 1.6, '#6b4423'), tube(0, -4.2, 0, 11, 1.6, '#4a2f1a'),
+    tube(0, -.5, 0, 68, 1, '#4ade80'), tube(0, -1.4, 0, 65, .8, '#8b5a2b'), tube(0, -2.6, 0, 52, 1.6, '#6b4423'), tube(0, -4.2, 0, 30, 1.6, '#4a2f1a'),
     // kolam
     tube(POND.x, .02, POND.z, POND.w + .9, .08, '#e2e8f0', POND.d + .9), tube(POND.x, .08, POND.z, POND.w, .08, '#38bdf8', POND.d, .25),
     ball(POND.x + Math.sin(t * 1.1) * 1.8, .14, POND.z + .6, .55, '#fb923c', .14, .24),
@@ -47,7 +47,7 @@ export function worldBoxes(state, time, night) {
     tube(FOUNTAIN[0], .25, FOUNTAIN[1], 2.4, .5, '#e2e8f0'), tube(FOUNTAIN[0], .5, FOUNTAIN[1], 2, .08, '#38bdf8', 2, .3),
     tube(FOUNTAIN[0], 1, FOUNTAIN[1], .35, 1, '#cbd5e1'), tube(FOUNTAIN[0], 1.55, FOUNTAIN[1], 1, .18, '#e2e8f0'),
     // matahari / bulan
-    ball(-14, 13, -26, 4, night ? '#fef9c3' : '#fde047', 4, 4, 1),
+    ball(sky.x - 14, 13, sky.z - 26, 4, night ? '#fef9c3' : '#fde047', 4, 4, 1),
   ];
   for (let i = 0; i < 9; i++) { // jalan setapak
     list.push(tube(Math.sin(i * .9) * .35, .03, 7 - i * 1.55, 1.3, .05, '#f3dcb0'));
@@ -58,14 +58,14 @@ export function worldBoxes(state, time, night) {
   }
   for (let i = 0; i < 5; i++) { // awan
     const x = ((t * .5 + i * 9) % 44) - 22, z = -18 + (i % 3) * 3, y = 8 + (i % 2) * 2;
-    list.push(ball(x, y, z, 3.2, '#ffffff', 1.4, 1.8, .55), ball(x + 1.4, y + .2, z, 2.2, '#ffffff', 1.3, 1.5, .55), ball(x - 1.4, y, z, 2, '#ffffff', 1, 1.4, .55));
+    list.push(ball(sky.x + x, y, sky.z + z, 3.2, '#ffffff', 1.4, 1.8, .55), ball(sky.x + x + 1.4, y + .2, sky.z + z, 2.2, '#ffffff', 1.3, 1.5, .55), ball(sky.x + x - 1.4, y, sky.z + z, 2, '#ffffff', 1, 1.4, .55));
   }
   for (let i = 0; i < 16; i++) { // kelopak sakura berguguran
     const p = (t * .12 + i * .137) % 1;
     list.push(box(-7 + (i % 5) * .7 + Math.sin(t + i) * .5 + p * 2, 3.6 * (1 - p), 4.5 + ((i * 3) % 7) * .4, .14, .03, .1, '#fbcfe8', t * 2 + i, CUBE, .5));
   }
   if (night) {
-    for (let i = 0; i < 40; i++) list.push(ball(((i * 37) % 60) - 30, 6 + ((i * 13) % 14), -28 + (i % 4), .14 + (Math.sin(t * 2 + i) + 1) * .05, '#ffffff', .2, .2, 1));
+    for (let i = 0; i < 40; i++) list.push(ball(sky.x + ((i * 37) % 60) - 30, 6 + ((i * 13) % 14), sky.z - 28 + (i % 4), .14 + (Math.sin(t * 2 + i) + 1) * .05, '#ffffff', .2, .2, 1));
     for (let i = 0; i < 18; i++) list.push(ball(((i * 5.3) % 20) - 10 + Math.sin(t * .7 + i), .8 + Math.sin(t * 1.3 + i * 2) * .5 + .5, ((i * 7.1) % 20) - 10 + Math.cos(t * .5 + i), .11, '#fef08a', .11, .11, 1));
   } else {
     ['#f472b6', '#facc15', '#a78bfa', '#38bdf8'].forEach((color, i) => { // kupu-kupu
@@ -83,11 +83,11 @@ export function worldBoxes(state, time, night) {
     list.push(box(x, .1, z, 1.7, .2, 1.7, plot?.watered ? '#5b3a1e' : '#9a6b3f'));
     if (!plot) return;
     const grown = plot.watered ? Math.min(1, (Date.now() - plot.watered) / plot.wait) : 0;
-    const color = ['#f472b6', '#facc15', '#a78bfa'][plot.kind || 0];
+    const color = ['#f472b6', '#facc15', '#a78bfa', '#ef4444', '#fbcfe8', '#ffffff', '#7c3aed'][plot.kind || 0];
     for (const [dx, dz] of [[-.4, -.4], [.4, .1], [-.2, .45]]) {
       const height = .2 + grown * .8;
       list.push(box(x + dx, .2 + height / 2, z + dz, .1, height, .1, '#16a34a'));
-      if (grown >= 1) list.push(box(x + dx, .3 + height, z + dz, .38, .28, .38, color), box(x + dx, .47 + height, z + dz, .16, .08, .16, '#fff7ae'));
+      if (grown >= 1) list.push(box(x + dx, .3 + height, z + dz, .38, .28, .38, color), box(x + dx, .47 + height, z + dz, .16, .08, .16, plot.kind === 1 ? '#78350f' : '#fff7ae'));
     }
   });
   for (const [x, z, s, pink] of [[-10, 2, 1], [-11.6, 4.5, 1.1, 1], [-6.5, 11, .9, 1], [8.5, -9, 1.2], [1.8, -11.5, 1], [11.5, 1, 1, 1], [-11.5, -4, 1.1], [1, 11.5, .9]]) {
@@ -164,3 +164,12 @@ export function avatarBoxes(a, look, second, time) {
 
 export const heart = (x, y, z, s) => [ball(x - s * .28, y + s * .18, z, s * .66, '#f43f5e', s * .66, s * .5, .7), ball(x + s * .28, y + s * .18, z, s * .66, '#f43f5e', s * .66, s * .5, .7),
   box(x, y - s * .2, z, s * 1.02, -s * .72, s * .46, '#f43f5e', 0, CONE, 1)];
+
+// Pose duduk: kaki ditekuk ke depan, badan diturunkan ke tinggi dudukan.
+export function sitBoxes(a, look, second, time, seat) {
+  const all = avatarBoxes({ ...a, moving: false, emote: null }, look, second, time);
+  const s = Math.sin(a.r), c = Math.cos(a.r), pants = lookNumber(look, 'pants', 0);
+  const part = (dx, y, dz, sx, sy, sz, hex) => box(a.x + dx * c + dz * s, y, a.z - dx * s + dz * c, sx, sy, sz, hex, a.r);
+  return [...all.slice(5).map((b) => [b[0], b[1] + seat - .62, ...b.slice(2)]),
+    ...[-.2, .2].flatMap((dx) => [part(dx, seat, .34, .3, .24, .72, pants), part(dx, seat - .28, .68, .27, .5, .27, pants), part(dx, seat - .52, .78, .32, .18, .46, '#ffffff')])];
+}

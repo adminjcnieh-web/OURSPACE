@@ -4,7 +4,7 @@ import { S, isOnline, track } from '../core/state.js';
 import { VAPID_KEY } from '../config/firebase-config.js';
 import { api, hasServer } from '../media/drive.js';
 import { toast } from '../core/utils.js';
-import { b64, unb64, makeKeys, vapidHeader } from './webpush.js';
+import { b64, unb64, makeKeys, vapidHeader, encrypt } from './webpush.js';
 
 const supported = () => 'Notification' in window && 'serviceWorker' in navigator;
 let token = null;
@@ -47,7 +47,6 @@ export async function removePush() {
 // ---------- Notif saat app ditutup (Web Push lewat Cloudflare Worker) ----------
 // Disimpan di games/webpush: alamat worker, kunci VAPID, dan alamat push tiap HP.
 let push = {}, listening = false;
-const lastSent = {};
 const pushRef = () => ref('games', 'webpush');
 const read = async () => (await getDoc(pushRef())).data() || {};
 
@@ -87,12 +86,18 @@ export async function subscribeDevice() {
   } catch {
     throw new Error(navigator.brave ? 'Brave memblokir push. Buka OURSPACE lewat Chrome.' : 'Gagal mendaftar notifikasi. Cek internet lalu coba lagi.');
   }
-  await setDoc(pushRef(), { sub: { [S.user.uid]: sub.endpoint } }, { merge: true });
+  const { keys: mine } = sub.toJSON(); // kunci untuk mengenkripsi notif ke HP ini
+  await setDoc(pushRef(), { sub: { [S.user.uid]: sub.endpoint }, enc: { [S.user.uid]: mine } }, { merge: true });
 }
 
-async function knock(data, endpoint) {
+// Isi notif: nama pengirim + isi pesan, terenkripsi untuk HP penerima.
+async function knock(data, uid, text) {
+  const endpoint = data.sub[uid];
+  const to = data.enc?.[uid]; // belum ada = penerima belum membuka versi baru
+  const short = [...text].slice(0, 300).join('');
+  const body = to && await encrypt(to, JSON.stringify({ data: { title: S.me?.name || 'OURSPACE', body: short, tag: `os-${Date.now()}`, isi: true } }));
   const auth = await vapidHeader(data.keys, endpoint, location.origin);
-  const res = await fetch(data.url, { method: 'POST', body: JSON.stringify({ endpoint, auth }) });
+  const res = await fetch(data.url, { method: 'POST', body: JSON.stringify({ endpoint, auth, body }) });
   if (!res.ok) throw new Error(`Cloudflare menjawab: ${await res.text()}`);
 }
 
@@ -109,19 +114,19 @@ export async function testPush() {
   await subscribeDevice();
   const fresh = await read();
   try {
-    await knock(fresh, fresh.sub[S.user.uid]);
+    await knock(fresh, S.user.uid, 'Tes notif berhasil 💜');
   } catch (e) {
     if (e instanceof TypeError) throw new Error('Worker tidak bisa dihubungi. Cek link-nya, atau jaringanmu memblokir workers.dev.');
     throw e;
   }
 }
 
-export function sendPush(kind) {
+const LABEL = { message: 'Pesan baru 💌', photo: '📷 Foto', video: '🎬 Video', voice: '🎤 Pesan suara', call: '📞 Panggilan masuk', videocall: '📹 Panggilan video masuk' };
+
+export function sendPush(kind, text) {
   if (hasServer()) api('notify', { kind }).catch((e) => console.warn('push:', e.message));
   const call = kind === 'call' || kind === 'videocall';
-  const endpoint = push.sub?.[S.partnerId];
-  if (!push.url || !push.keys || !endpoint || (!call && isOnline(S.partner))) return; // sedang dibuka: tidak perlu
-  if (!call && Date.now() - (lastSent[kind] || 0) < 30000) return; // jangan membanjiri
-  lastSent[kind] = Date.now();
-  knock(push, endpoint).catch((e) => console.warn('push:', e.message));
+  if (!push.url || !push.keys || !push.sub?.[S.partnerId] || (!call && isOnline(S.partner))) return; // sedang dibuka: tidak perlu
+  const note = text ? (kind === 'message' ? text : `${LABEL[kind]}: ${text}`) : LABEL[kind];
+  knock(push, S.partnerId, note || LABEL.message).catch((e) => console.warn('push:', e.message));
 }

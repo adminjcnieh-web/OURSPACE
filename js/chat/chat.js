@@ -212,7 +212,7 @@ function menu(m) {
 function forward(m) {
   const copy = { type: m.type, text: m.text, forwarded: true, ...(m.media && { media: m.media }), ...(m.voice && { voice: m.voice }) };
   actions('Teruskan ke…', [
-    ['💬 Kirim lagi di chat', async () => { await addDoc(col('messages'), baseMessage(copy)); sendPush('message'); }],
+    ['💬 Kirim lagi di chat', async () => { await addDoc(col('messages'), baseMessage(copy)); sendPush(copy.type === 'voice' ? 'voice' : copy.type === 'media' ? 'photo' : 'message', copy.text); }],
     m.text && ['📝 Simpan ke Catatan bersama', async () => {
       await addDoc(col('notes'), { title: `Dari ${nameOf(m.from)}`, body: m.text, from: S.user.uid, createdAt: serverTimestamp() });
       toast('Disimpan ke Catatan.');
