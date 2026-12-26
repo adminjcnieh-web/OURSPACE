@@ -3,7 +3,7 @@ import { userRef, updateDoc } from '../core/firebase.js';
 import { h, run, form, avatar, toast } from '../core/utils.js';
 import { S, on } from '../core/state.js';
 import { imageData } from '../media/processing.js';
-import { enableNotifications, workerUrl, saveWorker, subscribeDevice, testPush } from '../notifications/notifications.js';
+import { workerUrl, saveWorker, subscribeDevice, testPush } from '../notifications/notifications.js';
 import { logout } from '../auth/auth.js';
 
 export const THEMES = { midnight: 'Midnight Purple', rose: 'Soft Rose', ocean: 'Electric Ocean' };
@@ -15,7 +15,7 @@ const write = (k, v) => { try { localStorage.setItem(k, v); } catch { toast('Pen
 function closedCard() {
   const link = h('input', { type: 'url', placeholder: 'https://....workers.dev', autocomplete: 'off' });
   workerUrl().then((url) => { link.value = url; }).catch(() => {});
-  return h('div.card', {}, h('h4', {}, '🔔 Notif saat web ditutup'),
+  return h('div.card', {}, h('h4', {}, '🔔 Notifikasi'),
     h('p.muted', {}, 'Link worker cukup diisi sekali oleh salah satu. Tombol "Aktifkan" harus ditekan di kedua HP.'),
     link,
     h('button.ghost', { onclick: () => run(async () => { await saveWorker(link.value); toast('Link disimpan.'); }) }, 'Simpan link'),
@@ -79,9 +79,6 @@ export function initSettings(root) {
             }, 'Edit profil'))),
         h('div.card', {}, h('h4', {}, 'Tema'), chips(THEMES, 'os-theme', 'midnight', draw)),
         h('div.card', {}, h('h4', {}, 'Wallpaper chat'), chips(WALLPAPERS, 'os-wallpaper', 'aurora', draw)),
-        h('div.card', {}, h('h4', {}, 'Notifikasi'),
-          h('p.muted', {}, 'Pesan, foto, voice note, panggilan, dan pengingat.'),
-          h('button.primary', { onclick: () => run(enableNotifications) }, 'Aktifkan notifikasi')),
         closedCard(),
         h('div.card', {}, h('h4', {}, 'Privasi'),
           h('p.muted', {}, 'Koneksi terenkripsi (HTTPS) dan akses dibatasi untuk dua akun. OURSPACE TIDAK menerapkan enkripsi end-to-end: pemilik project Firebase & akun Drive secara teknis dapat melihat data.')),
