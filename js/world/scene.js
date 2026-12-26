@@ -1,5 +1,6 @@
 // Bentuk dunia: tanah, rumah, perabot, kebun, kolam, avatar.
 import { rgb, CUBE, BALL, TUBE, CONE } from './engine.js';
+import { ACTION_TIME } from './actions.js';
 
 const box = (x, y, z, sx, sy, sz, hex, ry = 0, shape = CUBE, glow = 0) => [x, y, z, sx, sy, sz, rgb(hex), ry, shape, glow];
 const ball = (x, y, z, sx, hex, sy = sx, sz = sx, glow = 0) => box(x, y, z, sx, sy, sz, hex, 0, BALL, glow);
@@ -38,11 +39,6 @@ export function worldBoxes(state, time, night) {
   const list = [
     // pulau melayang
     tube(0, -.5, 0, 27, 1, '#4ade80'), tube(0, -1.4, 0, 25.5, .8, '#8b5a2b'), tube(0, -2.6, 0, 20, 1.6, '#6b4423'), tube(0, -4.2, 0, 11, 1.6, '#4a2f1a'),
-    // rumah: dua dinding supaya bagian dalam kelihatan
-    box(-6, .04, -6, 7.6, .08, 6, '#d6a56b'), box(-6, 1.5, -9, 7.6, 3, .3, '#fff1e0'), box(-9.8, 1.5, -6, .3, 3, 6, '#fde2c8'),
-    box(-6, 3.15, -9, 8, .35, .8, '#ef4444'), box(-9.8, 3.15, -6, .8, .35, 6.4, '#ef4444'),
-    box(-3, 2, -8.82, 1.2, 1, .1, night ? '#fde68a' : '#7dd3fc', 0, CUBE, night ? 1 : 0),
-    box(-8.6, 3.8, -9, .6, 1, .6, '#b45309'),
     // kolam
     tube(POND.x, .02, POND.z, POND.w + .9, .08, '#e2e8f0', POND.d + .9), tube(POND.x, .08, POND.z, POND.w, .08, '#38bdf8', POND.d, .25),
     ball(POND.x + Math.sin(t * 1.1) * 1.8, .14, POND.z + .6, .55, '#fb923c', .14, .24),
@@ -94,7 +90,7 @@ export function worldBoxes(state, time, night) {
       if (grown >= 1) list.push(box(x + dx, .3 + height, z + dz, .38, .28, .38, color), box(x + dx, .47 + height, z + dz, .16, .08, .16, '#fff7ae'));
     }
   });
-  for (const [x, z, s, pink] of [[-10, 2, 1], [-7, 6, 1.2, 1], [-4, 10, 1, 1], [8.5, -9, 1.2], [1.8, -11.5, 1], [11.5, 1, 1, 1], [-11.5, -4, 1.1], [1, 11.5, .9]]) {
+  for (const [x, z, s, pink] of [[-10, 2, 1], [-11.6, 4.5, 1.1, 1], [-6.5, 11, .9, 1], [8.5, -9, 1.2], [1.8, -11.5, 1], [11.5, 1, 1, 1], [-11.5, -4, 1.1], [1, 11.5, .9]]) {
     const [c1, c2] = pink ? ['#f472b6', '#f9a8d4'] : ['#16a34a', '#22c55e'];
     list.push(tube(x, .03, z, 2.2 * s, .03, '#2f9e5b'), tube(x, s * .8, z, .4 * s, 1.6 * s, '#8b5a2b'),
       ball(x, s * 2.1, z, 2 * s, c1, 1.7 * s, 2 * s), ball(x + .7 * s, s * 2.5, z + .2, 1.3 * s, c2), ball(x - .6 * s, s * 2.7, z - .1, 1.2 * s, c2), ball(x, s * 3.1, z, 1.1 * s, c1));
@@ -118,28 +114,43 @@ export const lookNumber = (look, key, fallback) => LOOKS[key][look?.[key] ?? fal
 export function avatarBoxes(a, look, second, time) {
   const t = time / 1000;
   const age = a.emote ? (Date.now() - a.emote.at) / 1000 : 99;
-  const emote = age < 3 ? a.emote.k : '';
+  const emote = a.emote && age < ACTION_TIME[a.emote.k] ? a.emote.k : '';
+  const bend = emote === 'plant' ? .26 + Math.abs(Math.sin(age * 6)) * .12 : emote === 'harvest' && age < .9 ? .34 : 0;
+  const reach = ['plant', 'water', 'fish', 'catch'].includes(emote) || bend > 0;
   const lift = emote === 'jump' && age < .8 ? Math.sin((age / .8) * Math.PI) * 1.3 : emote === 'dance' ? Math.abs(Math.sin(age * 9)) * .3 : 0;
   const r = a.r + (emote === 'dance' ? age * 7 : 0);
   const s = Math.sin(r), c = Math.cos(r);
   const step = a.moving ? Math.sin(time / 110) * .24 : 0;
   const wave = emote === 'dance' ? .55 : emote === 'love' ? .35 : 0;
-  const part = (dx, y, dz, sx, sy, sz, hex, shape = CUBE, glow = 0) => box(a.x + dx * c + dz * s, y + lift + (y > .7 ? Math.sin(t * 2.4) * .02 : 0), a.z - dx * s + dz * c, sx, sy, sz, hex, r, shape, glow);
+  const part = (dx, y, dz, sx, sy, sz, hex, shape = CUBE, glow = 0) => {
+    if (reach && Math.abs(dx) > .45) { dz += .3; y += .08; dx *= .75; }
+    if (y > .7) { y -= bend; dz += bend; }
+    return box(a.x + dx * c + dz * s, y + lift + (y > .7 ? Math.sin(t * 2.4) * .02 : 0), a.z - dx * s + dz * c, sx, sy, sz, hex, r, shape, glow);
+  };
   const shirt = lookNumber(look, 'shirt', second ? 1 : 0), hair = lookNumber(look, 'hair', second ? 1 : 0), pants = lookNumber(look, 'pants', 0);
+  const boy = !(look?.gender ?? (second ? 1 : 0));
+  const skin = '#fcd5b5';
   const list = [
     tube(a.x, .09, a.z, 1.1 - lift * .4, .02, '#2f9e5b'),
-    part(-.18, .32, step, .28, .55, .3, pants, TUBE), part(.18, .32, -step, .28, .55, .3, pants, TUBE),
-    part(-.18, .08, step + .06, .32, .18, .46, '#ffffff', BALL), part(.18, .08, -step + .06, .32, .18, .46, '#ffffff', BALL),
-    part(0, .9, 0, .74, .72, .56, shirt, TUBE), part(0, 1.24, 0, .74, .3, .56, shirt, BALL), part(0, .55, 0, .74, .3, .56, shirt, BALL),
-    part(-.47, .95 + wave, -step, .22, .66, .24, shirt, BALL), part(.47, .95 + wave, step, .22, .66, .24, shirt, BALL),
-    part(-.49, .66 + wave, -step, .2, .2, .2, '#fcd5b5', BALL), part(.49, .66 + wave, step, .2, .2, .2, '#fcd5b5', BALL),
-    part(0, 1.78, 0, .94, .86, .88, '#fcd5b5', BALL),
-    part(0, 1.99, -.09, 1.04, .68, .94, hair, BALL), part(0, 1.72, -.24, 1, .84, .62, hair, BALL),
-    part(-.18, 1.73, .42, .15, .21, .08, '#1f1147', BALL), part(.18, 1.73, .42, .15, .21, .08, '#1f1147', BALL),
-    part(-.15, 1.78, .46, .05, .06, .04, '#ffffff', BALL, 1), part(.21, 1.78, .46, .05, .06, .04, '#ffffff', BALL, 1),
-    part(-.3, 1.58, .37, .16, .09, .08, '#fb7185', BALL), part(.3, 1.58, .37, .16, .09, .08, '#fb7185', BALL),
-    part(0, 1.54, .43, .14, .08, .06, '#be123c', BALL),
+    part(-.18, .36, step, boy ? .3 : .24, .64, .3, boy ? pants : skin, TUBE), part(.18, .36, -step, boy ? .3 : .24, .64, .3, boy ? pants : skin, TUBE),
+    part(-.18, .08, step + .06, .34, .2, .5, '#ffffff', BALL), part(.18, .08, -step + .06, .34, .2, .5, '#ffffff', BALL),
+    part(-.47, .98 + wave, -step, .22, .7, .24, shirt, BALL), part(.47, .98 + wave, step, .22, .7, .24, shirt, BALL),
+    part(-.49, .66 + wave, -step, .2, .2, .2, skin, BALL), part(.49, .66 + wave, step, .2, .2, .2, skin, BALL),
+    part(0, 1.8, 0, boy ? .86 : .9, .84, .84, skin, BALL),
+    part(-.17, 1.76, .4, .13, boy ? .14 : .2, .08, '#1f1147', BALL), part(.17, 1.76, .4, .13, boy ? .14 : .2, .08, '#1f1147', BALL),
+    part(-.145, 1.795, .445, .045, .05, .03, '#ffffff', BALL, 1), part(.195, 1.795, .445, .045, .05, .03, '#ffffff', BALL, 1),
+    part(0, 1.55, .41, .18, .06, .06, '#be123c', BALL),
   ];
+  if (boy) list.push( // jaket terbuka, kaos putih, rambut jambul
+    part(0, .98, 0, .78, .74, .48, shirt), part(0, 1.32, 0, .86, .26, .52, shirt, BALL),
+    part(0, 1, .245, .24, .66, .02, '#ffffff'), part(0, .62, 0, .72, .14, .46, '#111827'),
+    part(-.17, 1.9, .41, .2, .05, .05, hair), part(.17, 1.9, .41, .2, .05, .05, hair),
+    part(0, 2.08, -.07, .94, .48, .88, hair, BALL), part(0, 1.84, -.24, .88, .6, .52, hair, BALL),
+    part(.08, 2.27, .2, .62, .26, .44, hair, BALL), part(.22, 2.34, .28, .34, .2, .3, hair, BALL));
+  else list.push( // gaun dan rambut panjang
+    part(0, 1, 0, .66, .66, .5, shirt, TUBE), part(0, 1.3, 0, .68, .26, .5, shirt, BALL), part(0, .66, 0, 1.02, .46, .86, shirt, CONE),
+    part(0, 2.01, -.09, 1.02, .66, .94, hair, BALL), part(0, 1.6, -.27, 1, 1.12, .52, hair, BALL),
+    part(-.3, 1.6, .35, .16, .09, .08, '#fb7185', BALL), part(.3, 1.6, .35, .16, .09, .08, '#fb7185', BALL));
   const hat = LOOKS.hat[look?.hat || 0];
   if (hat === 'topi') list.push(part(0, 2.28, -.06, .86, .42, .82, '#2563eb', BALL), part(0, 2.2, .42, .56, .08, .42, '#1d4ed8', TUBE));
   if (hat === 'mahkota') list.push(part(0, 2.34, 0, .56, .18, .56, '#facc15', TUBE, .35), ...[[-.2, 0], [.2, 0], [0, .2], [0, -.2]].map(([x, z]) => part(x, 2.53, z, .18, .26, .18, '#facc15', CONE, .35)));
@@ -153,15 +164,3 @@ export function avatarBoxes(a, look, second, time) {
 
 export const heart = (x, y, z, s) => [ball(x - s * .28, y + s * .18, z, s * .66, '#f43f5e', s * .66, s * .5, .7), ball(x + s * .28, y + s * .18, z, s * .66, '#f43f5e', s * .66, s * .5, .7),
   box(x, y - s * .2, z, s * 1.02, -s * .72, s * .46, '#f43f5e', 0, CONE, 1)];
-
-const PET_COLORS = { cat: '#fbbf77', dog: '#d5a276', bunny: '#f6efff', bear: '#b58463', dragon: '#8ee9cd' };
-export function petBoxes(p, species, time) {
-  const color = PET_COLORS[species] || PET_COLORS.cat;
-  const s = Math.sin(p.r), c = Math.cos(p.r), hop = p.moving ? Math.abs(Math.sin(time / 120)) * .22 : 0;
-  const at = (dx, y, dz, sx, sy, sz, hex, shape = BALL) => box(p.x + dx * c + dz * s, y + hop, p.z - dx * s + dz * c, sx, sy, sz, hex, p.r, shape);
-  const ears = species === 'bunny' ? [at(-.15, 1.15, .2, .14, .55, .12, color), at(.15, 1.15, .2, .14, .55, .12, color)]
-    : [at(-.22, .98, .2, .24, .3, .18, color, species === 'bear' ? BALL : CONE), at(.22, .98, .2, .24, .3, .18, color, species === 'bear' ? BALL : CONE)];
-  return [tube(p.x, .08, p.z, .7, .02, '#2f9e5b'), at(0, .34, -.08, .6, .52, .72, color), at(0, .68, .2, .66, .58, .58, color), ...ears,
-    at(-.12, .72, .47, .09, .12, .06, '#1f1147'), at(.12, .72, .47, .09, .12, .06, '#1f1147'), at(0, .6, .5, .1, .07, .06, '#fb7185'),
-    at(0, .45 + Math.sin(time / 160) * .06, -.5, .14, .14, .36, color)];
-}

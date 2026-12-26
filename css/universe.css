@@ -142,3 +142,13 @@ body[data-view="games"] #view-games { display: flex; }
 body[data-view="games"] .fx.float { display: none; }
 @media (max-width: 800px) { .rail button { padding-left: 0; padding-right: 0; flex: 1; } }
 .topic { user-select: all; word-break: break-all; font-family: monospace; text-align: center; }
+
+/* popup & pemberitahuan harus di atas layar game */
+.viewer.world ~ .backdrop { z-index: 45; }
+body:has(.viewer.world) #toasts { z-index: 50; }
+@media (orientation: landscape) {
+  .viewer.world .w-emotes { top: 62px; grid-auto-flow: column; }
+  .viewer.world .w-note { top: 118px; }
+  .viewer.world .w-actions { bottom: 20px; }
+  .viewer.world .w-stick { bottom: 16px; }
+}
