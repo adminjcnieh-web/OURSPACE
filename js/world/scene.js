@@ -37,8 +37,6 @@ const PIECES = {
 export function worldBoxes(state, time, night, sky) {
   const t = time / 1000;
   const list = [
-    // pulau melayang
-    tube(0, -.5, 0, 68, 1, '#4ade80'), tube(0, -1.4, 0, 65, .8, '#8b5a2b'), tube(0, -2.6, 0, 52, 1.6, '#6b4423'), tube(0, -4.2, 0, 30, 1.6, '#4a2f1a'),
     // kolam
     tube(POND.x, .02, POND.z, POND.w + .9, .08, '#e2e8f0', POND.d + .9), tube(POND.x, .08, POND.z, POND.w, .08, '#38bdf8', POND.d, .25),
     ball(POND.x + Math.sin(t * 1.1) * 1.8, .14, POND.z + .6, .55, '#fb923c', .14, .24),
@@ -65,7 +63,6 @@ export function worldBoxes(state, time, night, sky) {
     list.push(box(-7 + (i % 5) * .7 + Math.sin(t + i) * .5 + p * 2, 3.6 * (1 - p), 4.5 + ((i * 3) % 7) * .4, .14, .03, .1, '#fbcfe8', t * 2 + i, CUBE, .5));
   }
   if (night) {
-    for (let i = 0; i < 40; i++) list.push(ball(sky.x + ((i * 37) % 60) - 30, 6 + ((i * 13) % 14), sky.z - 28 + (i % 4), .14 + (Math.sin(t * 2 + i) + 1) * .05, '#ffffff', .2, .2, 1));
     for (let i = 0; i < 18; i++) list.push(ball(((i * 5.3) % 20) - 10 + Math.sin(t * .7 + i), .8 + Math.sin(t * 1.3 + i * 2) * .5 + .5, ((i * 7.1) % 20) - 10 + Math.cos(t * .5 + i), .11, '#fef08a', .11, .11, 1));
   } else {
     ['#f472b6', '#facc15', '#a78bfa', '#38bdf8'].forEach((color, i) => { // kupu-kupu

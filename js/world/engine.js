@@ -1,13 +1,13 @@
 // Mesin 3D mini (WebGL tanpa library): balok, bola, tabung, kerucut, dengan cahaya dan kabut.
-const VS = `attribute vec3 p, n; uniform mat4 vp; uniform vec3 at, size, color, eye, fog, sun, amb; uniform float ry, glow; varying vec3 c;
+const VS = `attribute vec3 p, n; uniform mat4 vp; uniform vec3 at, size, color, sun, amb; uniform mediump vec3 eye; uniform mediump float glow; uniform float ry; varying vec3 c, w;
 void main() { float s = sin(ry), k = cos(ry); mat3 r = mat3(k, 0., -s, 0., 1., 0., s, 0., k);
   vec3 world = r * (p * size) + at, normal = normalize(r * (n / max(size, vec3(.001))));
   float d = max(dot(normal, normalize(vec3(.45, .8, .4))), 0.);
   vec3 lit = color * (amb * (.82 + .18 * normal.y) + sun * d);
   lit += sun * .12 * pow(1. - abs(dot(normal, normalize(eye - world))), 3.);
-  c = mix(mix(lit, color, glow), fog, smoothstep(17., 38., distance(world, eye)) * (1. - glow * .6));
+  c = mix(lit, color, glow); w = world;
   gl_Position = vp * vec4(world, 1.); }`;
-const FS = 'precision mediump float; varying vec3 c; void main() { gl_FragColor = vec4(c, 1.); }';
+const FS = 'precision mediump float; uniform vec3 eye, fog; uniform float glow; varying vec3 c, w; void main() { gl_FragColor = vec4(mix(c, fog, smoothstep(24., 62., distance(w, eye)) * (1. - glow * .75)), 1.); }';
 
 export const CUBE = 0, BALL = 1, TUBE = 2, CONE = 3;
 
@@ -92,7 +92,7 @@ export function createEngine(canvas) {
       gl.viewport(0, 0, w, h);
       gl.clearColor(0, 0, 0, 0); // langit digambar CSS di belakang kanvas
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      vp = mul(perspective(w < h ? 1.1 : 0.85, w / (h || 1), 0.1, 90), lookAt(eye, target));
+      vp = mul(perspective(w < h ? 1.1 : 0.85, w / (h || 1), 0.2, 140), lookAt(eye, target));
       gl.uniformMatrix4fv(u.vp, false, vp);
       gl.uniform3fv(u.eye, eye); gl.uniform3fv(u.fog, light.fog); gl.uniform3fv(u.sun, light.sun); gl.uniform3fv(u.amb, light.amb);
       for (const [x, y, z, sx, sy, sz, color, ry = 0, shape = CUBE, glow = 0] of items) {

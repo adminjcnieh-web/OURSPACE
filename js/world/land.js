@@ -1,61 +1,87 @@
-// Pulau besar: pantai, hutan kemah, pasar malam (bianglala), padang bunga, dan hati tersembunyi.
+// Daratan luas: rumah di tengah, hutan di selatan yang turun ke pantai, kemah di barat,
+// pasar malam di timur, padang bunga dan Bukit Bintang di utara.
 import { rgb, CUBE, BALL, TUBE, CONE } from './engine.js';
 
-export const EDGE = 32;
-const SEA = { x: 0, z: 27.5, rx: 9, rz: 3.6 };
-export const WHEEL = { x: 23, z: -3, y: 6, r: 5 };
-export const RIDE_TIME = 24;
+export const WHEEL = { x: 48, z: -3, y: 6, r: 5 };
+export const RIDE_TIME = 30;
 export const PLACES = {
-  rumah: ['🏡 Rumah & kebun', 0, 2], pantai: ['🏖️ Pantai', 0, 20], hutan: ['🏕️ Hutan kemah', -18, 2],
-  pasar: ['🎡 Pasar malam', 21, 2], bunga: ['🌸 Padang bunga', 0, -18],
-  bintang: ['🌠 Bukit Bintang', -18, -17],
+  rumah: ['🏡 Rumah & kebun', 0, 2], pantai: ['🏖️ Pantai', 0, 51], hutan: ['🏕️ Hutan kemah', -44, 2],
+  pasar: ['🎡 Pasar malam', 48, .5], bunga: ['🌸 Padang bunga', 0, -38], bintang: ['🌠 Bukit Bintang', -34, -33],
 };
+// tinggi tanah: dataran di atas, tangga turun (z 38..47), lalu pantai
+export const heightAt = (z) => (z <= 38 ? 0 : z >= 47 ? -4 : (-4 * (z - 38)) / 9);
+export const clampLand = (x, z) => [Math.max(-60, Math.min(60, x)), Math.max(-55, Math.min(62, z))];
+export const nearSea = (x, z) => z > 57.5;
+export const seaTarget = (x, z) => [x, 64.5];
+export const blockedLand = (x, z) => z > 61 || (z > 37.6 && z < 47 && Math.abs(x) > 5.6)
+  || Math.hypot(x - WHEEL.x, z - WHEEL.z) < 1.6 || Math.hypot(x + 49, z - 1) < 1;
 
 const box = (x, y, z, sx, sy, sz, hex, shape = CUBE, glow = 0, ry = 0) => [x, y, z, sx, sy, sz, rgb(hex), ry, shape, glow];
 const tube = (x, y, z, sx, sy, sz, hex, glow = 0) => box(x, y, z, sx, sy, sz, hex, TUBE, glow);
 const ball = (x, y, z, sx, sy, sz, hex, glow = 0) => box(x, y, z, sx, sy, sz, hex, BALL, glow);
 const cone = (x, y, z, sx, sy, hex, glow = 0) => box(x, y, z, sx, sy, sx, hex, CONE, glow);
 
-const seaDist = (x, z) => Math.hypot((x - SEA.x) / SEA.rx, (z - SEA.z) / SEA.rz);
-export const nearSea = (x, z) => seaDist(x, z) < 1.4;
-export const seaTarget = (x, z) => [x + (SEA.x - x) * .45, Math.max(SEA.z - 1.5, z + 2.2)];
-export const blockedLand = (x, z) => seaDist(x, z) < 1 || Math.hypot(x - WHEEL.x, z - WHEEL.z) < 1.6 || Math.hypot(x + 23, z - 1) < 1;
-
 // ---------- benda diam (dibuat sekali saja) ----------
 const still = [
-  tube(0, .006, 23, 27, .01, 14, '#fde7b0'), // pasir
-  tube(SEA.x, .03, SEA.z, SEA.rx * 2 + 1.2, .03, SEA.rz * 2 + 1, '#ffffff', .4),
-  tube(SEA.x, .06, SEA.z, SEA.rx * 2, .05, SEA.rz * 2, '#22d3ee', .2),
-  tube(-22, .012, 0, 18, .01, 20, '#2f9e5b'), // lantai hutan
-  tube(23, .012, -1, 17, .01, 18, '#c4b5fd'), // lantai pasar malam
-  tube(0, .012, -23, 20, .01, 13, '#86efac'),
+  box(0, -2.5, -13.5, 150, 5, 103, '#4ade80'), // dataran (z -65..38)
+  box(0, -2.6, 38.05, 150, 4.8, .1, '#8b5a2b'),
+  box(0, -4.55, 50, 170, 1.1, 26, '#fde7b0'), // pasir (z 37..63)
+  box(0, -4.55, 143, 420, 1.24, 160, '#22a7d8'), // laut sampai cakrawala
+  box(0, -3.9, 63, 170, .06, .8, '#ffffff', CUBE, .5),
 ];
-for (let i = 0; i < 12; i++) { // jalan ke tiap tempat
-  still.push(tube(Math.sin(i) * .3, .03, 9 + i * .95, 1.3, .03, 1.3, '#f3dcb0'));
-  still.push(tube(-2.5 - i * 1.3, .034, 1 + Math.sin(i) * .3, 1.3, .03, 1.3, '#f3dcb0'));
-  still.push(tube(2.5 + i * 1.35, .038, 1.6 + Math.sin(i) * .3, 1.3, .03, 1.3, '#f3dcb0'));
-  still.push(tube(Math.sin(i) * .3, .042, -10.5 - i * .9, 1.3, .03, 1.3, '#f3dcb0'));
+for (let i = 0; i < 12; i++) { // tangga turun dengan pagar
+  const z = 38 + i * .75 + .375, y = -(i + 1) / 3;
+  still.push(box(0, (y - 4) / 2, z, 11.6, y + 4, .75, i % 2 ? '#e7c590' : '#d9b27a'));
+  if (i % 2 === 0) for (const x of [-5.9, 5.9]) still.push(tube(x, y + .7, z, .18, 1.4, .18, '#92400e'), ball(x, y + 1.45, z, .3, .3, .3, '#fde68a', .9));
 }
+const patch = (x, z, sx, sz, hex, y = .012) => still.push(tube(x, y, z, sx, .01, sz, hex));
+patch(-48, 0, 20, 22, '#2f9e5b'); patch(48, -1, 20, 20, '#c4b5fd'); patch(0, -44, 24, 16, '#86efac');
+const path = (points, lift) => points.slice(1).forEach(([x2, z2], i) => {
+  const [x1, z1] = points[i], n = Math.ceil(Math.hypot(x2 - x1, z2 - z1) / 1.2);
+  for (let k = 0; k <= n; k++) still.push(tube(x1 + ((x2 - x1) * k) / n + Math.sin(k) * .25, lift + (k % 2) * .004, z1 + ((z2 - z1) * k) / n, 1.5, .03, 1.5, '#f3dcb0'));
+});
+path([[0, 8], [-3, 18], [3, 28], [0, 37.5]], .03);
+path([[-2.5, 1], [-14, 3], [-27, -2], [-40, 1]], .036);
+path([[2.5, 1.5], [15, 3], [28, -2], [41, 2]], .042);
+path([[0, -10.5], [-2, -22], [2, -32], [0, -38]], .048);
+path([[-2, -23], [-16, -27], [-26, -31], [-33, -34]], .054);
 const pine = (x, z, s) => still.push(tube(x, .5 * s, z, .4 * s, s, .4 * s, '#78350f'),
   cone(x, 1.5 * s, z, 2.3 * s, 1.6 * s, '#166534'), cone(x, 2.4 * s, z, 1.8 * s, 1.5 * s, '#15803d'), cone(x, 3.2 * s, z, 1.2 * s, 1.3 * s, '#16a34a'));
-[[-18, -8, 1.1], [-22, -9, 1.3], [-26, -6, 1], [-28, -1, 1.4], [-27, 5, 1.1], [-24, 9, 1.3], [-19, 10, 1], [-15, -10, .9], [-14, 9, 1], [-30, 3, .9], [-21, -13, 1], [-17, 14, 1.2], [-25, -12, 1.1], [-23, 14, .9]].forEach((p) => pine(...p));
-for (let i = 0; i < 9; i++) { // jamur
-  const x = -16 - ((i * 5) % 12), z = -6 + ((i * 7) % 14);
+const rand = (i) => { const n = Math.sin(i * 127.1) * 43758.5453; return n - Math.floor(n); };
+// hutan lebat di jalan menuju pantai (dari rumah, pantainya tidak kelihatan)
+for (let i = 0; i < 90; i++) {
+  const side = i % 2 ? 1 : -1, z = 15 + rand(i) * 21.5, way = z < 18 ? -2 : z < 28 ? -3 + (z - 18) * .6 : 3 - (z - 28) * .31;
+  pine(way + side * (3.2 + rand(i + 99) * 17), z, .9 + rand(i + 7) * .6);
+}
+// pepohonan pembatas di antara tempat-tempat
+const clear = [[0, 0, 17], [-48, 0, 12], [48, -1, 12], [0, -44, 13], [-34, -36, 7]];
+for (let i = 0; i < 260; i++) {
+  const x = -60 + rand(i + 300) * 120, z = -56 + rand(i + 900) * 91;
+  const road = (Math.abs(z - 1) < 6 && Math.abs(x) < 46) || (Math.abs(x) < 6) || (z < -18 && z > -40 && x > -34 && x < 3);
+  if (!road && !clear.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r)) pine(x, z, .8 + rand(i) * .7);
+}
+// kemah
+[[-44, -10, 1.1], [-49, -11, 1.3], [-55, -7, 1], [-57, -1, 1.4], [-56, 7, 1.1], [-52, 11, 1.3], [-45, 12, 1]].forEach((p) => pine(...p));
+for (let i = 0; i < 9; i++) {
+  const x = -42 - ((i * 5) % 12), z = -6 + ((i * 7) % 14);
   still.push(tube(x, .18, z, .16, .36, .16, '#fef3c7'), cone(x, .46, z, .6, .3, '#ef4444'));
 }
-// tenda dan batang duduk
-still.push(cone(-23, 1.2, 1, 3.2, 2.4, '#f97316'), box(-22, .5, 1, .5, 1, .9, '#431407'),
-  tube(-19.6, .28, -2.4, 2.2, .5, .5, '#92400e'), tube(-19.6, .28, 2.4, 2.2, .5, .5, '#92400e'));
+still.push(cone(-49, 1.2, 1, 3.2, 2.4, '#f97316'), box(-48, .5, 1, .5, 1, .9, '#431407'),
+  tube(-45.6, .28, -2.4, 2.2, .5, .5, '#92400e'), tube(-45.6, .28, 2.4, 2.2, .5, .5, '#92400e'));
+// pantai (semua di tinggi -4)
+const low = still.length;
 const palm = (x, z) => {
   for (let i = 0; i < 6; i++) still.push(tube(x + i * i * .03, .3 + i * .55, z, .42 - i * .03, .6, .42 - i * .03, '#a16207'));
   for (let i = 0; i < 6; i++) { const a = i * 1.047; still.push(ball(x + .9 + Math.cos(a) * 1.1, 3.4, z + Math.sin(a) * 1.1, 2.2, .24, .75, '#22c55e')); still[still.length - 1][7] = -a; }
   still.push(ball(x + .75, 3.2, z + .2, .4, .45, .4, '#78350f'), ball(x + 1.1, 3.2, z - .2, .4, .45, .4, '#78350f'));
 };
-[[-10, 20], [-7, 25.5], [10, 19], [8.5, 25.5], [-12, 24]].forEach((p) => palm(...p));
-for (const [x, z, color] of [[-4.5, 20.5, '#f43f5e'], [4.5, 21, '#8b5cf6']]) { // payung & handuk
+[[-10, 49], [-16, 55], [11, 48], [15, 56], [-25, 50], [25, 52], [-34, 57], [34, 48]].forEach((p) => palm(...p));
+for (const [x, z, color] of [[-4.5, 53, '#f43f5e'], [4.5, 54, '#8b5cf6']]) { // payung & handuk
   still.push(tube(x, 1.1, z, .1, 2.2, .1, '#e5e7eb'), cone(x, 2.35, z, 3, .8, color), box(x + 1.2, .06, z + .4, .9, .05, 1.8, color), box(x + 1.2, .09, z - .2, .8, .05, .4, '#ffffff'));
 }
-for (let i = 0; i < 14; i++) still.push(ball(-11 + ((i * 7.7) % 22), .08, 18 + ((i * 3.3) % 5), .28, .14, .24, ['#fbcfe8', '#ffffff', '#fdba74'][i % 3]));
+for (let i = 0; i < 30; i++) still.push(ball(-28 + rand(i + 5) * 56, .08, 48 + rand(i + 50) * 13, .28, .14, .24, ['#fbcfe8', '#ffffff', '#fdba74'][i % 3]));
+for (let i = low; i < still.length; i++) still[i][1] -= 4;
+let from = still.length;
 // stan jajanan dan lampion
 for (const [x, z, color] of [[17, -7, '#f43f5e'], [15, 9, '#0ea5e9'], [27, 9, '#22c55e']]) {
   still.push(box(x, .55, z, 2.6, 1.1, 1.2, '#b45309'), box(x, 1.15, z, 2.8, .12, 1.4, '#fde68a'),
@@ -64,7 +90,9 @@ for (const [x, z, color] of [[17, -7, '#f43f5e'], [15, 9, '#0ea5e9'], [27, 9, '#
 }
 for (let i = 0; i < 12; i++) still.push(ball(16 + i * 1.05, 3.3 - Math.sin((i / 11) * Math.PI) * .5, -9, .42, .52, .42, ['#f43f5e', '#facc15', '#38bdf8'][i % 3], 1));
 still.push(tube(15.6, 1.7, -9, .14, 3.4, .14, '#475569'), tube(28, 1.7, -9, .14, 3.4, .14, '#475569'));
-for (const k of [-1, 1]) for (let i = 0; i <= 8; i++) still.push(box(WHEEL.x + k * 2.2 * (1 - i / 8), WHEEL.y * (i / 8), WHEEL.z - .7, .3, .9, .3, '#64748b'));
+for (const k of [-1, 1]) for (let i = 0; i <= 8; i++) still.push(box(WHEEL.x - 25 + k * 2.2 * (1 - i / 8), WHEEL.y * (i / 8), WHEEL.z - .7, .3, .9, .3, '#64748b'));
+for (let i = from; i < still.length; i++) still[i][0] += 25;
+from = still.length;
 // sakura, bunga, dan gerbang hati
 for (const [x, z] of [[-8, -20], [8, -21], [-5, -27], [6, -27], [-11, -25], [11, -16]]) {
   still.push(tube(x, .9, z, .45, 1.8, .45, '#8b5a2b'), ball(x, 2.5, z, 2.6, 2, 2.6, '#f9a8d4'), ball(x + .8, 3, z + .3, 1.6, 1.4, 1.6, '#f472b6'), ball(x - .7, 3.2, z - .2, 1.5, 1.3, 1.5, '#fbcfe8'));
@@ -79,14 +107,16 @@ for (let i = 0; i <= 16; i++) { // lengkung bunga
 }
 
 // Bukit Bintang: tikar, teropong
-export const HILL = [-18, -19];
+export const HILL = [-34, -36];
+from = still.length;
 still.push(tube(-18, .014, -19, 9, .01, 9, '#3f6212'), tube(-18, .03, -19, 6, .02, 6, '#4d7c0f'), box(-18, .07, -19, 3, .04, 2, '#7c3aed'), box(-18, .1, -19, 3, .04, .3, '#f9a8d4'),
   tube(-20.4, .7, -20, .14, 1.4, .14, '#475569'), box(-20.4, 1.55, -20, .35, .35, 1.4, '#e2e8f0'), ball(-20.4, 1.55, -20.75, .45, .45, .2, '#38bdf8', .5));
 for (let i = 0; i < 8; i++) still.push(ball(-18 + Math.cos(i * .785) * 3.6, .25, -19 + Math.sin(i * .785) * 3.6, .3, .3, .3, '#fef08a', 1));
+for (let i = from; i < still.length; i++) { still[i][0] -= 16; still[i][2] -= 17; }
 // ayunan di padang bunga
-export const SWING = [5, -23];
-for (const k of [-1.3, 1.3]) still.push(tube(5 + k, 1.6, -23, .2, 3.2, .2, '#92400e'));
-still.push(box(5, 3.2, -23, 2.9, .2, .25, '#92400e'));
+export const SWING = [5, -44];
+for (const k of [-1.3, 1.3]) still.push(tube(5 + k, 1.6, -44, .2, 3.2, .2, '#92400e'));
+still.push(box(5, 3.2, -44, 2.9, .2, .25, '#92400e'));
 export const swingSeat = (z, y) => [box(5, y, z, 1.3, .12, .6, '#f472b6'), box(4.4, (y + 3.2) / 2, (z - 23) / 2, .06, 3.2 - y, .06, '#e5e7eb'), box(5.6, (y + 3.2) / 2, (z - 23) / 2, .06, 3.2 - y, .06, '#e5e7eb')];
 
 // ---------- tidur ----------
@@ -102,19 +132,21 @@ export function sleepBoxes(second, shirt, hair, hasBed, t) {
   ];
 }
 
+for (let i = from; i < still.length; i++) still[i][2] -= 21;
+
 export function landBoxes(time, night) {
   const t = time / 1000, list = still.slice();
-  for (let i = 0; i < 4; i++) { // ombak
-    const p = (t * .25 + i / 4) % 1;
-    list.push(tube(SEA.x + Math.sin(i * 2.4) * 4, .1, SEA.z + 2 - p * 4.4, 3.5 * Math.sin(p * Math.PI), .02, .18, '#ffffff', .8));
+  for (let i = 0; i < 9; i++) { // ombak
+    const p = (t * .18 + i / 9) % 1;
+    list.push(tube(Math.sin(i * 2.4) * 22, -3.88, 76 - p * 13, 7 * Math.sin(p * Math.PI), .02, .3, '#ffffff', .8));
   }
   for (let i = 0; i < 2; i++) { // kepiting jalan-jalan
-    const x = -2 + i * 7 + Math.sin(t * .7 + i * 3) * 2, z = 22.6 - i;
-    list.push(ball(x, .22, z, .55, .3, .4, '#ef4444'), ball(x - .36, .28, z + .12, .2, .2, .2, '#f87171'), ball(x + .36, .28, z + .12, .2, .2, .2, '#f87171'), ball(x - .1, .42, z + .1, .08, .1, .08, '#111827'), ball(x + .1, .42, z + .1, .08, .1, .08, '#111827'));
+    const x = -2 + i * 7 + Math.sin(t * .7 + i * 3) * 2, z = 56 - i;
+    list.push(ball(x, .22 - 4, z, .55, .3, .4, '#ef4444'), ball(x - .36, .28 - 4, z + .12, .2, .2, .2, '#f87171'), ball(x + .36, .28 - 4, z + .12, .2, .2, .2, '#f87171'), ball(x - .1, .42 - 4, z + .1, .08, .1, .08, '#111827'), ball(x + .1, .42 - 4, z + .1, .08, .1, .08, '#111827'));
   }
   // api unggun
-  list.push(tube(-19, .14, 0, 1.3, .2, 1.3, '#57534e'));
-  for (let i = 0; i < 6; i++) { const p = (t * 1.3 + i / 6) % 1; list.push(cone(-19 + Math.sin(i * 2.4) * .25, .35 + p * 1.1, Math.cos(i * 2.4) * .25, .55 * (1 - p), .7 * (1 - p), i % 2 ? '#fb923c' : '#facc15', 1)); }
+  list.push(tube(-45, .14, 0, 1.3, .2, 1.3, '#57534e'));
+  for (let i = 0; i < 6; i++) { const p = (t * 1.3 + i / 6) % 1; list.push(cone(-45 + Math.sin(i * 2.4) * .25, .35 + p * 1.1, Math.cos(i * 2.4) * .25, .55 * (1 - p), .7 * (1 - p), i % 2 ? '#fb923c' : '#facc15', 1)); }
   // bianglala berputar
   const spin = t * .25;
   for (let i = 0; i < 24; i++) { const a = spin + i * .2618; list.push(ball(WHEEL.x + Math.cos(a) * WHEEL.r, WHEEL.y + Math.sin(a) * WHEEL.r, WHEEL.z - .4, .34, .34, .34, i % 2 ? '#f9a8d4' : '#fde68a', night ? 1 : .4)); }
@@ -132,10 +164,10 @@ export function ridePos(age, second) {
   const a = -Math.PI / 2 + (age / RIDE_TIME) * Math.PI * 2;
   return { x: WHEEL.x + Math.cos(a) * WHEEL.r + (second ? .5 : -.5), y: WHEEL.y + Math.sin(a) * WHEEL.r - .8, z: WHEEL.z + .9 };
 }
-export const gondola = (p) => [box(p.x, p.y + .25, p.z, .9, .5, 1.1, '#ec4899'), box(p.x, p.y + 2.7, p.z, 1, .14, 1.2, '#f9a8d4')];
+export const gondola = (p) => [box(p.x, p.y + .25, p.z, 1.2, .5, 1.2, '#ec4899'), box(p.x, p.y + 1, p.z - .62, 1.2, 1, .1, '#be185d'), box(p.x - .62, p.y + .75, p.z, .1, .5, 1.2, '#f472b6'), box(p.x + .62, p.y + .75, p.z, .1, .5, 1.2, '#f472b6'), box(p.x, p.y + 2.7, p.z, 1, .14, 1.2, '#f9a8d4')];
 
 // ---------- 10 hati tersembunyi, pindah tempat tiap hari ----------
-const SPOTS_HIDDEN = [[-28, 8], [-21, -4], [-16, 6], [-29, -5], [-22, 12], [-13, 22], [11, 22], [0, 22.5], [-7, 18.5], [13, 16], [27, -9], [28, 4], [19, -10], [21, 12], [14, -2], [0, -29], [-9, -18], [9, -24], [13, -13], [-13, -15], [-14, 15], [15, 9], [4, 15], [-5, 13]];
+const SPOTS_HIDDEN = [[-52, 8], [-44, -6], [-40, 8], [-55, -5], [-47, 14], [-20, 50], [22, 55], [0, 59], [-9, 47], [18, 49], [52, -9], [54, 6], [43, -11], [47, 13], [38, -2], [0, -51], [-9, -40], [9, -46], [28, -20], [-22, -20], [-12, 24], [14, 30], [-37, -38], [30, 16]];
 export function heartSpots(day) {
   let seed = [...day].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
   const pool = SPOTS_HIDDEN.slice();

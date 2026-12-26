@@ -1,7 +1,7 @@
 // Alat dan efek saat menanam, menyiram, memanen, dan memancing.
 import { rgb, CUBE, BALL, TUBE, CONE } from './engine.js';
 
-export const ACTION_TIME = { jump: .8, dance: 3, love: 3, plant: 2.4, water: 2.8, harvest: 2.4, fish: 30, catch: 2.6, ride: 24, sit: 900 };
+export const ACTION_TIME = { jump: .8, dance: 3, love: 3, plant: 2.4, water: 2.8, harvest: 2.4, fish: 30, catch: 2.6, ride: 30, sit: 900 };
 
 export function actionBoxes(a, time) {
   const e = a.emote;
