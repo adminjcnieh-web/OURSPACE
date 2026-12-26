@@ -16,7 +16,7 @@ import { initPet, doAction, pet } from './universe/pet.js';
 import { initSky } from './universe/sky.js';
 import { refreshPush } from './notifications/notifications.js';
 
-const NAV = [['chat', '💬', 'Chat'], ['pet', '🐾', 'Pet'], ['sky', '🌌', 'Sky'], ['gallery', '🖼️', 'Galeri'], ['calls', '📞', 'Panggilan'], ['more', '✨', 'Kita'], ['settings', '⚙️', 'Atur']];
+const NAV = [['chat', '💬', 'Chat'], ['pet', '🐾', 'Pet'], ['sky', '🌌', 'Sky'], ['games', '🎮', 'Games'], ['gallery', '🖼️', 'Galeri'], ['calls', '📞', 'Panggilan'], ['more', '✨', 'Kita'], ['settings', '⚙️', 'Atur']];
 
 applyLook();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.warn);
@@ -78,6 +78,12 @@ function start() {
   on('view', (v) => { if (v === 'pet' && pet) doAction('visit', true); });
   initShared();
   buildMore($('#view-more'));
+  let gamesBuilt = false; // dibuat saat pertama dibuka
+  on('view', (v) => {
+    if (v !== 'games' || gamesBuilt) return;
+    gamesBuilt = true;
+    $('#view-games').replaceChildren(h('header.page-head', {}, h('h2', {}, '🎮 Games')), h('div.scroll', {}, gamesView()));
+  });
   initSettings($('#view-settings'));
   setView('chat');
   backButton();
@@ -110,7 +116,7 @@ function buildList() {
 
 function buildMore(root) {
   const content = h('div.scroll');
-  const items = [['📝', 'Catatan', notesView], ['📅', 'Kalender', calendarView], ['🎵', 'Lagu', musicView], ['💞', 'Kenangan', memoriesView], ['🎮', 'Games', gamesView]];
+  const items = [['📝', 'Catatan', notesView], ['📅', 'Kalender', calendarView], ['🎵', 'Lagu', musicView], ['💞', 'Kenangan', memoriesView]];
   const cache = new Map(); // view dibuat sekali agar listener tidak berlipat
   const tabs = h('div.chips', {}, items.map(([icon, label, make], i) => h('button', {
     class: i === 0 ? 'on' : '',

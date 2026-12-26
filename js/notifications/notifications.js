@@ -1,5 +1,6 @@
-// Notifikasi browser (app terbuka) + push FCM (app tertutup).
-import { app } from '../core/firebase.js';
+// Notifikasi browser (app terbuka) + ntfy.sh (app tertutup, tanpa server sendiri).
+import { app, ref, getDoc, setDoc, onSnapshot } from '../core/firebase.js';
+import { S, isOnline, track } from '../core/state.js';
 import { VAPID_KEY } from '../config/firebase-config.js';
 import { api, hasServer } from '../media/drive.js';
 import { toast } from '../core/utils.js';
@@ -31,6 +32,7 @@ export async function enableNotifications() {
 }
 
 export const refreshPush = () => {
+  watchTopics();
   if (supported() && Notification.permission === 'granted') register().catch(console.warn);
 };
 
@@ -38,5 +40,46 @@ export async function removePush() {
   if (token) await api('removeToken', { token });
 }
 
-// Isi pesan sengaja tidak disertakan dalam push.
-export const sendPush = (kind) => { api('notify', { kind }).catch((e) => console.warn('push:', e.message)); };
+// ---------- Notif saat app ditutup (ntfy) ----------
+// Tiap orang punya "topic" acak sebagai alamat notifnya. Isi chat TIDAK pernah dikirim.
+let topics = {}, listening = false;
+const lastSent = {};
+const topicsRef = () => ref('games', 'ntfy');
+
+export function watchTopics() {
+  if (listening) return;
+  listening = true;
+  track(onSnapshot(topicsRef(), (s) => { topics = s.data() || {}; }, () => {}));
+}
+
+export async function myTopic() {
+  const saved = (await getDoc(topicsRef())).data() || {};
+  if (saved[S.user.uid]) return saved[S.user.uid];
+  const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const topic = 'os-' + Array.from(crypto.getRandomValues(new Uint8Array(20)), (b) => chars[b % chars.length]).join('');
+  await setDoc(topicsRef(), { [S.user.uid]: topic }, { merge: true });
+  return topic;
+}
+
+const TEXT = { message: 'Ada pesan baru 💬', photo: 'Ada foto baru 📷', video: 'Ada video baru 🎬', voice: 'Ada voice note 🎤', call: 'Panggilan suara masuk 📞', videocall: 'Video call masuk 📹', test: 'Notif OURSPACE sudah jalan 💜' };
+
+async function publish(topic, kind) {
+  const call = kind === 'call' || kind === 'videocall';
+  const res = await fetch('https://ntfy.sh/', {
+    method: 'POST',
+    body: JSON.stringify({ topic, title: 'OURSPACE', message: TEXT[kind] || TEXT.message, priority: call ? 5 : 4, click: location.origin + location.pathname }),
+  });
+  if (!res.ok) throw new Error(`Layanan notif menolak (${res.status}).`);
+}
+
+export const testPush = async () => publish(await myTopic(), 'test');
+
+export function sendPush(kind) {
+  const call = kind === 'call' || kind === 'videocall';
+  const topic = topics[S.partnerId];
+  if (hasServer()) api('notify', { kind }).catch((e) => console.warn('push:', e.message));
+  if (!topic || (!call && isOnline(S.partner))) return; // sedang dibuka: tidak perlu
+  if (!call && Date.now() - (lastSent[kind] || 0) < 30000) return; // jangan membanjiri
+  lastSent[kind] = Date.now();
+  publish(topic, kind).catch((e) => console.warn('push:', e.message));
+}

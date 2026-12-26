@@ -3,7 +3,7 @@ import { userRef, updateDoc } from '../core/firebase.js';
 import { h, run, form, avatar, toast } from '../core/utils.js';
 import { S, on } from '../core/state.js';
 import { imageData } from '../media/processing.js';
-import { enableNotifications } from '../notifications/notifications.js';
+import { enableNotifications, myTopic, testPush } from '../notifications/notifications.js';
 import { logout } from '../auth/auth.js';
 
 export const THEMES = { midnight: 'Midnight Purple', rose: 'Soft Rose', ocean: 'Electric Ocean' };
@@ -11,6 +11,21 @@ export const WALLPAPERS = { aurora: 'Aurora', stars: 'Bintang', plain: 'Polos', 
 
 const read = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, v); } catch { toast('Penyimpanan browser penuh.', 'error'); } };
+
+function closedCard() {
+  const code = h('p.topic');
+  return h('div.card', {}, h('h4', {}, '🔔 Notif saat web ditutup'),
+    h('p.muted', {}, '1. Pasang aplikasi "ntfy" dari Play Store. 2. Tekan tombol di bawah untuk menyalin kodemu. 3. Di ntfy tekan +, tempel kode, lalu Subscribe. 4. Tekan Tes.'),
+    h('button.primary', {
+      onclick: () => run(async () => {
+        const topic = await myTopic();
+        code.textContent = topic;
+        await navigator.clipboard.writeText(topic).then(() => toast('Kode disalin.'), () => toast('Salin kodenya secara manual.'));
+      }),
+    }, 'Salin kode notifku'),
+    code,
+    h('button.ghost', { onclick: () => run(async () => { await testPush(); toast('Tes dikirim. Cek notifikasimu.'); }) }, 'Tes notif'));
+}
 
 export function applyLook() {
   document.documentElement.dataset.theme = read('os-theme', 'midnight');
@@ -71,6 +86,7 @@ export function initSettings(root) {
         h('div.card', {}, h('h4', {}, 'Notifikasi'),
           h('p.muted', {}, 'Pesan, foto, voice note, panggilan, dan pengingat.'),
           h('button.primary', { onclick: () => run(enableNotifications) }, 'Aktifkan notifikasi')),
+        closedCard(),
         h('div.card', {}, h('h4', {}, 'Privasi'),
           h('p.muted', {}, 'Koneksi terenkripsi (HTTPS) dan akses dibatasi untuk dua akun. OURSPACE TIDAK menerapkan enkripsi end-to-end: pemilik project Firebase & akun Drive secara teknis dapat melihat data.')),
         h('button.ghost.danger', { onclick: logout }, 'Keluar')),

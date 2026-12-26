@@ -1,5 +1,6 @@
 // Mini games real-time (menu pilihan).
 import { boardGame } from './board.js';
+import { worldCard } from '../world/world.js';
 import { snakes, memoryGame, fourRow, truthDare } from './more.js';
 import { ref, onSnapshot, setDoc, runTransaction, db } from '../core/firebase.js';
 import { h, run } from '../core/utils.js';
@@ -66,7 +67,7 @@ function rps() {
   return box;
 }
 
-const GAMES = [['🎲 Keliling Kota', boardGame], ['🐍 Ular Tangga', snakes], ['🃏 Cocok Kartu', memoryGame], ['🔴 Empat Sebaris', fourRow],
+const GAMES = [['🏡 Dunia 3D', worldCard], ['🎲 Keliling Kota', boardGame], ['🐍 Ular Tangga', snakes], ['🃏 Cocok Kartu', memoryGame], ['🔴 Empat Sebaris', fourRow],
   ['💌 Jujur/Tantangan', truthDare], ['❌ Tic-Tac-Toe', ticTacToe], ['✊ Suit', rps]];
 
 export function gamesView() {
@@ -78,5 +79,5 @@ export function gamesView() {
     stage.replaceChildren(made[i]);
   }
   show(0);
-  return h('div', {}, h('h2', {}, 'Mini games'), chips, stage);
+  return h('div', {}, chips, stage);
 }
