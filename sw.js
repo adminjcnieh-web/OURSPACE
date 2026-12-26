@@ -1,5 +1,5 @@
 // Service worker: cache kerangka aplikasi + terima push.
-const CACHE = 'ourspace-shell-v2';
+const CACHE = 'ourspace-shell-v3';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
@@ -20,6 +20,14 @@ self.addEventListener('fetch', (e) => {
   const work = (async () => {
     const cache = await caches.open(CACHE);
     const saved = await cache.match(e.request);
+    if (e.request.mode === 'navigate') {
+      const online = fetch(e.request.url, { cache: 'no-cache' }).then(async (res) => {
+        if (res.ok) await cache.put(e.request, res.clone());
+        return res;
+      }).catch(() => null);
+      const quick = await Promise.race([online, new Promise((ok) => setTimeout(ok, saved ? 3000 : 20000))]);
+      return { res: (quick?.ok && quick) || saved || await cache.match('./index.html') || quick || Response.error(), update: online };
+    }
     const fresh = () => fetch(e.request, own ? { cache: 'no-cache' } : {}).then(async (res) => {
       if (res.ok) await cache.put(e.request, res.clone());
       return res;

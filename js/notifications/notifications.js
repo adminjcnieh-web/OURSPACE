@@ -72,7 +72,21 @@ async function publish(topic, kind) {
   if (!res.ok) throw new Error(`Layanan notif menolak (${res.status}).`);
 }
 
-export const testPush = async () => publish(await myTopic(), 'test');
+export async function testPush() {
+  const csp = document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || '';
+  if (csp && !csp.includes('ntfy.sh')) { // halaman lama masih tersimpan di HP: ambil ulang
+    await Promise.all((await caches.keys()).map((k) => caches.delete(k)));
+    await fetch(location.href, { cache: 'reload' }).catch(() => {});
+    location.reload();
+    throw new Error('Memuat halaman terbaru… lalu tekan Tes notif lagi.');
+  }
+  try {
+    await publish(await myTopic(), 'test');
+  } catch (e) {
+    if (e instanceof TypeError) throw new Error('Sambungan ke ntfy.sh gagal. Cek internet, pemblokir iklan, atau DNS pribadi.');
+    throw e;
+  }
+}
 
 export function sendPush(kind) {
   const call = kind === 'call' || kind === 'videocall';
