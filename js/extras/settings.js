@@ -3,7 +3,7 @@ import { userRef, updateDoc } from '../core/firebase.js';
 import { h, run, form, avatar, toast } from '../core/utils.js';
 import { S, on } from '../core/state.js';
 import { imageData } from '../media/processing.js';
-import { enableNotifications, myTopic, testPush } from '../notifications/notifications.js';
+import { enableNotifications, workerUrl, saveWorker, subscribeDevice, testPush } from '../notifications/notifications.js';
 import { logout } from '../auth/auth.js';
 
 export const THEMES = { midnight: 'Midnight Purple', rose: 'Soft Rose', ocean: 'Electric Ocean' };
@@ -13,17 +13,13 @@ const read = (k, d) => { try { return localStorage.getItem(k) || d; } catch { re
 const write = (k, v) => { try { localStorage.setItem(k, v); } catch { toast('Penyimpanan browser penuh.', 'error'); } };
 
 function closedCard() {
-  const code = h('p.topic');
+  const link = h('input', { type: 'url', placeholder: 'https://....workers.dev', autocomplete: 'off' });
+  workerUrl().then((url) => { link.value = url; }).catch(() => {});
   return h('div.card', {}, h('h4', {}, '🔔 Notif saat web ditutup'),
-    h('p.muted', {}, '1. Pasang aplikasi "ntfy" dari Play Store. 2. Tekan tombol di bawah untuk menyalin kodemu. 3. Di ntfy tekan +, tempel kode, lalu Subscribe. 4. Tekan Tes.'),
-    h('button.primary', {
-      onclick: () => run(async () => {
-        const topic = await myTopic();
-        code.textContent = topic;
-        await navigator.clipboard.writeText(topic).then(() => toast('Kode disalin.'), () => toast('Salin kodenya secara manual.'));
-      }),
-    }, 'Salin kode notifku'),
-    code,
+    h('p.muted', {}, 'Link worker cukup diisi sekali oleh salah satu. Tombol "Aktifkan" harus ditekan di kedua HP.'),
+    link,
+    h('button.ghost', { onclick: () => run(async () => { await saveWorker(link.value); toast('Link disimpan.'); }) }, 'Simpan link'),
+    h('button.primary', { onclick: () => run(async () => { await subscribeDevice(); toast('Notif aktif di HP ini.'); }) }, 'Aktifkan di HP ini'),
     h('button.ghost', { onclick: () => run(async () => { await testPush(); toast('Tes dikirim. Cek notifikasimu.'); }) }, 'Tes notif'));
 }
 

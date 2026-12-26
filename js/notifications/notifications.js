@@ -1,9 +1,10 @@
-// Notifikasi browser (app terbuka) + ntfy.sh (app tertutup, tanpa server sendiri).
-import { app, ref, getDoc, setDoc, onSnapshot } from '../core/firebase.js';
+// Notifikasi browser (app terbuka) + Web Push (app tertutup).
+import { app, db, ref, getDoc, setDoc, onSnapshot, runTransaction } from '../core/firebase.js';
 import { S, isOnline, track } from '../core/state.js';
 import { VAPID_KEY } from '../config/firebase-config.js';
 import { api, hasServer } from '../media/drive.js';
 import { toast } from '../core/utils.js';
+import { b64, unb64, makeKeys, vapidHeader } from './webpush.js';
 
 const supported = () => 'Notification' in window && 'serviceWorker' in navigator;
 let token = null;
@@ -32,68 +33,95 @@ export async function enableNotifications() {
 }
 
 export const refreshPush = () => {
-  watchTopics();
-  if (supported() && Notification.permission === 'granted') register().catch(console.warn);
+  watchPush();
+  if (!supported() || Notification.permission !== 'granted') return;
+  register().catch(console.warn);
+  // alamat push bisa berubah: perbarui diam-diam kalau worker sudah dipasang
+  workerUrl().then((url) => url && subscribeDevice()).catch(console.warn);
 };
 
 export async function removePush() {
   if (token) await api('removeToken', { token });
 }
 
-// ---------- Notif saat app ditutup (ntfy) ----------
-// Tiap orang punya "topic" acak sebagai alamat notifnya. Isi chat TIDAK pernah dikirim.
-let topics = {}, listening = false;
+// ---------- Notif saat app ditutup (Web Push lewat Cloudflare Worker) ----------
+// Disimpan di games/webpush: alamat worker, kunci VAPID, dan alamat push tiap HP.
+let push = {}, listening = false;
 const lastSent = {};
-const topicsRef = () => ref('games', 'ntfy');
+const pushRef = () => ref('games', 'webpush');
+const read = async () => (await getDoc(pushRef())).data() || {};
 
-export function watchTopics() {
+export function watchPush() {
   if (listening) return;
   listening = true;
-  track(onSnapshot(topicsRef(), (s) => { topics = s.data() || {}; }, () => {}));
+  track(onSnapshot(pushRef(), (s) => { push = s.data() || {}; }, () => {}));
 }
 
-export async function myTopic() {
-  const saved = (await getDoc(topicsRef())).data() || {};
-  if (saved[S.user.uid]) return saved[S.user.uid];
-  const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
-  const topic = 'os-' + Array.from(crypto.getRandomValues(new Uint8Array(20)), (b) => chars[b % chars.length]).join('');
-  await setDoc(topicsRef(), { [S.user.uid]: topic }, { merge: true });
-  return topic;
+export const workerUrl = async () => (await read()).url || '';
+
+export async function saveWorker(value) {
+  let url;
+  try { url = new URL(value.trim()); } catch { throw new Error('Link tidak valid. Salin dari Cloudflare.'); }
+  if (url.protocol !== 'https:' || !url.hostname.endsWith('.workers.dev')) throw new Error('Linknya harus berakhiran .workers.dev');
+  await setDoc(pushRef(), { url: url.origin }, { merge: true });
 }
 
-const TEXT = { message: 'Ada pesan baru 💬', photo: 'Ada foto baru 📷', video: 'Ada video baru 🎬', voice: 'Ada voice note 🎤', call: 'Panggilan suara masuk 📞', videocall: 'Video call masuk 📹', test: 'Notif OURSPACE sudah jalan 💜' };
+const sharedKeys = () => runTransaction(db, async (tx) => {
+  const data = (await tx.get(pushRef())).data() || {};
+  if (data.keys) return data.keys;
+  const keys = await makeKeys();
+  tx.set(pushRef(), { ...data, keys });
+  return keys;
+});
 
-async function publish(topic, kind) {
-  const call = kind === 'call' || kind === 'videocall';
-  const res = await fetch('https://ntfy.sh/', {
-    method: 'POST',
-    body: JSON.stringify({ topic, title: 'OURSPACE', message: TEXT[kind] || TEXT.message, priority: call ? 5 : 4, click: location.origin + location.pathname }),
-  });
-  if (!res.ok) throw new Error(`Layanan notif menolak (${res.status}).`);
+// Daftarkan HP ini sebagai penerima.
+export async function subscribeDevice() {
+  if (!supported() || !('PushManager' in window)) throw new Error('Browser ini tidak mendukung notifikasi. Pakai Chrome.');
+  if ((await Notification.requestPermission()) !== 'granted') throw new Error('Izin notifikasi ditolak. Izinkan dari pengaturan situs.');
+  const keys = await sharedKeys();
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && b64(sub.options.applicationServerKey) !== keys.publicKey) { await sub.unsubscribe(); sub = null; }
+  try {
+    sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64(keys.publicKey) });
+  } catch {
+    throw new Error(navigator.brave ? 'Brave memblokir push. Buka OURSPACE lewat Chrome.' : 'Gagal mendaftar notifikasi. Cek internet lalu coba lagi.');
+  }
+  await setDoc(pushRef(), { sub: { [S.user.uid]: sub.endpoint } }, { merge: true });
+}
+
+async function knock(data, endpoint) {
+  const auth = await vapidHeader(data.keys, endpoint, location.origin);
+  const res = await fetch(data.url, { method: 'POST', body: JSON.stringify({ endpoint, auth }) });
+  if (!res.ok) throw new Error(`Cloudflare menjawab: ${await res.text()}`);
 }
 
 export async function testPush() {
   const csp = document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || '';
-  if (csp && !csp.includes('ntfy.sh')) { // halaman lama masih tersimpan di HP: ambil ulang
+  if (csp && !csp.includes('workers.dev')) { // halaman lama masih tersimpan di HP: ambil ulang
     await Promise.all((await caches.keys()).map((k) => caches.delete(k)));
     await fetch(location.href, { cache: 'reload' }).catch(() => {});
     location.reload();
     throw new Error('Memuat halaman terbaru… lalu tekan Tes notif lagi.');
   }
+  const data = await read();
+  if (!data.url) throw new Error('Simpan dulu link worker-nya.');
+  await subscribeDevice();
+  const fresh = await read();
   try {
-    await publish(await myTopic(), 'test');
+    await knock(fresh, fresh.sub[S.user.uid]);
   } catch (e) {
-    if (e instanceof TypeError) throw new Error('Sambungan ke ntfy.sh gagal. Cek internet, pemblokir iklan, atau DNS pribadi.');
+    if (e instanceof TypeError) throw new Error('Worker tidak bisa dihubungi. Cek link-nya, atau jaringanmu memblokir workers.dev.');
     throw e;
   }
 }
 
 export function sendPush(kind) {
-  const call = kind === 'call' || kind === 'videocall';
-  const topic = topics[S.partnerId];
   if (hasServer()) api('notify', { kind }).catch((e) => console.warn('push:', e.message));
-  if (!topic || (!call && isOnline(S.partner))) return; // sedang dibuka: tidak perlu
+  const call = kind === 'call' || kind === 'videocall';
+  const endpoint = push.sub?.[S.partnerId];
+  if (!push.url || !push.keys || !endpoint || (!call && isOnline(S.partner))) return; // sedang dibuka: tidak perlu
   if (!call && Date.now() - (lastSent[kind] || 0) < 30000) return; // jangan membanjiri
   lastSent[kind] = Date.now();
-  publish(topic, kind).catch((e) => console.warn('push:', e.message));
+  knock(push, endpoint).catch((e) => console.warn('push:', e.message));
 }

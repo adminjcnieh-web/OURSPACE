@@ -1,5 +1,5 @@
 // Service worker: cache kerangka aplikasi + terima push.
-const CACHE = 'ourspace-shell-v3';
+const CACHE = 'ourspace-shell-v4';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
@@ -48,9 +48,10 @@ self.addEventListener('push', (e) => {
   try { data = e.data.json().data || {}; } catch { /* abaikan */ }
   e.waitUntil((async () => {
     const windows = await clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (windows.some((w) => w.visibilityState === 'visible')) return;
+    // ketukan tanpa isi (dari Cloudflare) selalu ditampilkan; pengirim sudah menyaring
+    if (e.data && windows.some((w) => w.visibilityState === 'visible')) return;
     await self.registration.showNotification(data.title || 'OURSPACE', {
-      body: data.body || 'Ada yang baru 💜', tag: data.tag || 'ourspace', renotify: true,
+      body: data.body || 'Ada kabar baru dari kesayanganmu 💜', tag: data.tag || 'ourspace', renotify: true,
       icon: './assets/icons/icon-192.png', badge: './assets/icons/icon-192.png',
     });
   })());
