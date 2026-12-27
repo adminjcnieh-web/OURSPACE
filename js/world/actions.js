@@ -43,14 +43,15 @@ export function actionBoxes(a, time) {
     const tip = world(.15, 2.05 + lift, 1.35 - lift * .5);
     line(hand, tip, 12, .07, '#a16207');
     if (e.k === 'fish') {
-      const fly = Math.min(1, age / .7); // pelampung melayang ke air
-      const bob = fly < 1 ? [tip[0] + (water[0] - tip[0]) * fly, tip[1] + (water[1] - tip[1]) * fly + Math.sin(fly * Math.PI) * 1.2, tip[2] + (water[2] - tip[2]) * fly]
+      const far = Math.hypot(water[0] - a.x, water[2] - a.z), big = 1 + far / 14;
+      const fly = Math.min(1, age / (.5 + far / 22)); // pelampung melayang ke air, makin jauh makin tinggi
+      const bob = fly < 1 ? [tip[0] + (water[0] - tip[0]) * fly, tip[1] + (water[1] - tip[1]) * fly + Math.sin(fly * Math.PI) * (1 + far * .2), tip[2] + (water[2] - tip[2]) * fly]
         : [water[0], e.bite ? .06 : .2 + Math.sin(t * 3) * .05, water[2]];
       line(tip, bob, 14, .028, '#f8fafc', fly < 1 ? 0 : .3);
-      add(bob, .26, .26, .26, '#ef4444', BALL, .4); add([bob[0], bob[1] + .14, bob[2]], .14, .12, .14, '#ffffff');
+      add(bob, .26 * big, .26 * big, .26 * big, '#ef4444', BALL, .6); add([bob[0], bob[1] + .14 * big, bob[2]], .14 * big, .12 * big, .14 * big, '#ffffff', BALL, .6);
       if (fly >= 1) for (let ring = 0; ring < 2; ring++) {
         const p = (t * (e.bite ? 2.2 : .7) + ring / 2) % 1;
-        for (let i = 0; i < 12; i++) add([water[0] + Math.cos(i * .524) * (.2 + p), .14, water[2] + Math.sin(i * .524) * (.2 + p)], .08 * (1 - p), .03, .08 * (1 - p), '#ffffff', BALL, .9);
+        for (let i = 0; i < 12; i++) add([water[0] + Math.cos(i * .524) * (.2 + p) * big, .14, water[2] + Math.sin(i * .524) * (.2 + p) * big], .08 * (1 - p) * big, .03, .08 * (1 - p) * big, '#ffffff', BALL, .9);
       }
       if (e.bite) for (let i = 0; i < 10; i++) { const p = (t * 2.5 + i / 10) % 1; add([water[0] + Math.sin(i * 2.4) * .6 * p, .15 + Math.sin(p * Math.PI) * .9, water[2] + Math.cos(i * 2.4) * .6 * p], .11, .14, .11, '#e0f2fe', BALL, .8); }
     } else {

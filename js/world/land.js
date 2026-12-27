@@ -2,12 +2,13 @@
 // pasar malam di timur, padang bunga dan Bukit Bintang di utara.
 import { rgb, CUBE, BALL, TUBE, CONE } from './engine.js';
 import { SWING } from './fair.js';
+import { onZone, mountHeight, mountWalkable, trailGate } from './mountain.js';
 export { SWING };
 
 export const WHEEL = { x: 48, z: -3, y: 6, r: 5 };
 export const RIDE_TIME = 30;
 export const PLACES = {
-  rumah: ['🏡 Rumah & kebun', 0, 2], pantai: ['🏖️ Pantai', 0, 51], hutan: ['🏕️ Hutan kemah', -44, 2],
+  rumah: ['🏡 Rumah & kebun', 0, 2], pantai: ['🏖️ Pantai', 0, 51], hutan: ['⛰️ Gunung kemah (naik)', -41, 0, 1.57],
   pasar: ['🎡 Pasar malam', 48, .5], bunga: ['🌸 Padang bunga', 0, -38], bintang: ['🌠 Bukit Bintang', -34, -32],
   balap: ['🚙 Gerbang balap (pantai)', 20, 50, Math.PI],
   air: ['🏊 Waterpark', 45, 15.5, 2.36], samsak: ['🥊 Samsak mantan', 6, 1],
@@ -17,14 +18,17 @@ export const PLACES = {
 export const HILL = [-34, -36];
 // Bukit Bintang: bukit bertingkat setinggi 3, puncaknya datar
 export const heightAt = (x, z) => {
+  if (onZone(x)) return mountHeight(x, z);
   if (z > 38) return z >= 47 ? -4 : (-4 * (z - 38)) / 9;
   return Math.max(0, Math.min(3, (12 - Math.hypot(x - HILL[0], z - HILL[1])) / 2));
 };
-export const clampLand = (x, z) => [Math.max(-60, Math.min(60, x)), Math.max(-55, Math.min(62, z))];
-export const nearSea = (x, z) => z > 57.5;
+export const PIER = 9; // dermaga kayu di pantai (x), sampai z 70
+const onPier = (x, z) => Math.abs(x - PIER) < 1.3 && z > 56;
+export const clampLand = (x, z) => (onZone(x) ? [x, z] : [Math.max(-60, Math.min(60, x)), Math.max(-55, Math.min(onPier(x, z) ? 69.5 : 62, z))]);
+export const nearSea = (x, z) => !onZone(x) && z > 57.5;
 export const seaTarget = (x, z) => [x, 64.5];
-export const blockedLand = (x, z) => z > 61 || (z > 37.6 && z < 47 && Math.abs(x) > 5.6)
-  || Math.hypot(x - WHEEL.x, z - WHEEL.z) < 1.6 || Math.hypot(x + 49, z - 1) < 1;
+export const blockedLand = (x, z) => (onZone(x) ? !mountWalkable(x, z) : (z > 61 && !onPier(x, z)) || (z > 37.6 && z < 47 && Math.abs(x) > 5.6)
+  || Math.hypot(x - WHEEL.x, z - WHEEL.z) < 1.6 || false);
 
 const box = (x, y, z, sx, sy, sz, hex, shape = CUBE, glow = 0, ry = 0) => [x, y, z, sx, sy, sz, rgb(hex), ry, shape, glow];
 const tube = (x, y, z, sx, sy, sz, hex, glow = 0) => box(x, y, z, sx, sy, sz, hex, TUBE, glow);
@@ -72,14 +76,12 @@ for (let i = 0; i < 260; i++) {
   const road = (Math.abs(z - 1) < 6 && Math.abs(x) < 46) || (Math.abs(x) < 6) || (z < -18 && z > -40 && x > -34 && x < 3);
   if (!road && Math.abs(z + 60) > 6.5 && !(x > -19 && x < 29 && z < -33) && !clear.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r)) pine(x, z, .8 + rand(i) * .7);
 }
-// kemah
-[[-44, -10, 1.1], [-49, -11, 1.3], [-55, -7, 1], [-57, -1, 1.4], [-56, 7, 1.1], [-52, 11, 1.3], [-45, 12, 1]].forEach((p) => pine(...p));
+// kaki gunung: gerbang dan jamur
+still.push(...trailGate());
 for (let i = 0; i < 9; i++) {
-  const x = -42 - ((i * 5) % 12), z = -6 + ((i * 7) % 14);
+  const x = -42 - ((i * 5) % 12), z = 5 + (i % 4) * 2;
   still.push(tube(x, .18, z, .16, .36, .16, '#fef3c7'), cone(x, .46, z, .6, .3, '#ef4444'));
 }
-still.push(cone(-49, 1.2, 1, 3.2, 2.4, '#f97316'), box(-48, .5, 1, .5, 1, .9, '#431407'),
-  tube(-45.6, .28, -2.4, 2.2, .5, .5, '#92400e'), tube(-45.6, .28, 2.4, 2.2, .5, .5, '#92400e'));
 // pantai (semua di tinggi -4)
 const low = still.length;
 const palm = (x, z) => {
@@ -165,6 +167,13 @@ export function blocksView(b, eye, focus) {
   const k = Math.max(0, Math.min(.85, ((b[0] - eye[0]) * dx + (b[2] - eye[2]) * dz) / len));
   return Math.hypot(b[0] - eye[0] - dx * k, b[2] - eye[2] - dz * k) < 2;
 }
+// dermaga kayu dengan lampion
+for (let i = 0; i < 17; i++) still.push(box(PIER, -3.9, 57.4 + i * .8, 3, .16, .72, i % 2 ? '#a16207' : '#b7791f'));
+for (let i = 0; i < 4; i++) for (const d of [-1.55, 1.55]) {
+  const z = 60 + i * 3.3;
+  still.push(tube(PIER + d, -3.7, z, .2, 1.5, .2, '#78350f'), ball(PIER + d, -2.85, z, .3, .36, .3, i % 2 ? '#f9a8d4' : '#fde68a', 1));
+}
+
 // pegunungan jauh di utara, timur, dan barat (selatan laut)
 export function farBoxes(focus, night) {
   const list = [];
@@ -187,9 +196,6 @@ export function landBoxes(time, night) {
     const x = -2 + i * 7 + Math.sin(t * .7 + i * 3) * 2, z = 56 - i;
     list.push(ball(x, .22 - 4, z, .55, .3, .4, '#ef4444'), ball(x - .36, .28 - 4, z + .12, .2, .2, .2, '#f87171'), ball(x + .36, .28 - 4, z + .12, .2, .2, .2, '#f87171'), ball(x - .1, .42 - 4, z + .1, .08, .1, .08, '#111827'), ball(x + .1, .42 - 4, z + .1, .08, .1, .08, '#111827'));
   }
-  // api unggun
-  list.push(tube(-45, .14, 0, 1.3, .2, 1.3, '#57534e'));
-  for (let i = 0; i < 6; i++) { const p = (t * 1.3 + i / 6) % 1; list.push(cone(-45 + Math.sin(i * 2.4) * .25, .35 + p * 1.1, Math.cos(i * 2.4) * .25, .55 * (1 - p), .7 * (1 - p), i % 2 ? '#fb923c' : '#facc15', 1)); }
   // bianglala berputar
   const spin = t * .25;
   for (let i = 0; i < 24; i++) { const a = spin + i * .2618; list.push(ball(WHEEL.x + Math.cos(a) * WHEEL.r, WHEEL.y + Math.sin(a) * WHEEL.r, WHEEL.z - .4, .34, .34, .34, i % 2 ? '#f9a8d4' : '#fde68a', night ? 1 : .4)); }

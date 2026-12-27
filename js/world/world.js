@@ -7,12 +7,13 @@ import { petBoxes } from './creatures.js';
 import { houseBoxes, blocked, inside, HOUSE } from './house.js';
 import { actionBoxes } from './actions.js';
 import { createEngine } from './engine.js';
-import { heightAt, clampLand, PLACES, RIDE_TIME, landBoxes, blockedLand, nearSea, seaTarget, ridePos, gondola, heartSpots, blocksView, farBoxes, WHEEL, HILL, SWING, BED, sleepBoxes } from './land.js';
+import { heightAt, clampLand, PLACES, RIDE_TIME, landBoxes, blockedLand, nearSea, ridePos, gondola, heartSpots, blocksView, farBoxes, WHEEL, HILL, SWING, BED, sleepBoxes } from './land.js';
 import { inPool, SLIDE, BAG, POOL, parkBoxes, swimmerBoxes, slidePos, splash, bagBoxes } from './fun.js';
 import { sendPush } from '../notifications/notifications.js';
-import { openRace, trackBoxes } from './race.js';
+import { openRace, startPost } from './race.js';
 import { RIDES, RIDE_SECONDS, STALL, TABLES, GAZEBO, fairBoxes, fairBlocked, funPos, swingPos, inGarden, foodBoxes } from './fair.js';
 import { createGifts } from './gifts.js';
+import { TOP, TRAILHEAD, START, SUMMIT, DOWN, onZone, mountainBoxes } from './mountain.js';
 import { season, rollFish, powerName, fishTitle, fishSVG, FISH, MUTS } from './fishing.js';
 import { createSky } from './stargaze.js';
 import { startTalk } from './talk.js';
@@ -253,15 +254,24 @@ export function openWorld(place) {
   const SEATS = [ // [dekat di sini, tombol, x, z, arah, tinggi, tambahan, syarat]
     [[-4.6, -7.4], '🛋️ Duduk di sofa', -4.6, -7.75, 0, .65, {}, 'sofa'],
     [[-4.6, -4.8], '🍰 Makan kue', -4.6, -4.75, Math.PI, .6, { food: true }, 'table'],
-    [[-45.6, -2.4], '🔥 Duduk & ngobrol', -45.6, -2.4, 0, .6, { fire: true }], [[-45.6, 2.4], '🔥 Duduk & ngobrol', -45.6, 2.4, Math.PI, .6, { fire: true }],
+    ...[-1, 1].map((k) => [[SUMMIT[0] - .6, SUMMIT[1] + k * 2.4], '🔥 Duduk & ngobrol', SUMMIT[0] - .6, SUMMIT[1] + k * 2.4, k < 0 ? 0 : Math.PI, .6, { fire: true }]),
     [[-3.3, 53.4], '🏖️ Duduk santai', -3.3, 53.4, 0, .2], [[5.7, 54.4], '🏖️ Duduk santai', 5.7, 54.4, 0, .2],
     [SWING, '🌸 Main ayunan', SWING[0] + (second ? .55 : -.55), SWING[1], 0, .9, { swing: true }],
     ...TABLES.flatMap(([x, z]) => [[[x, z + 1.1], '🪑 Duduk di meja', x, z + 1.1, Math.PI, .65, { table: true }], [[x, z - 1.1], '🪑 Duduk di meja', x, z - 1.1, 0, .65, { table: true }]]),
     [[GAZEBO[0], GAZEBO[1] - .5], '💞 Duduk di gazebo', GAZEBO[0] + (second ? .55 : -.55), GAZEBO[1] - .8, 0, .65, { food: false }],
   ];
 
+  function teleport([x, z], view) {
+    self.x = x + (second ? .7 : -.7); self.z = z; self.emote = null; yaw = moveYaw = view; pitch = 0; sentAt = 0; sent = '';
+    buddy.x = self.x; buddy.z = z; endFish();
+  }
   function choices() {
     if (asleep(me)) return [];
+    if (!self.emote) {
+      if (near(TRAILHEAD, 3.4)) return [['⛰️ Naik gunung', () => { teleport(START, -Math.PI / 2); toast('Ayo mendaki! Ikuti jalan tanahnya sampai puncak 🏕️'); }]];
+      if (near(START, 2.6)) return [['🌳 Kembali ke pulau', () => teleport([-42, 0], Math.PI / 2)]];
+      if (near(DOWN, 2.6)) return [['⬇️ Turun gunung', () => teleport([-42, 0], Math.PI / 2)]];
+    }
     if (sliding() >= 0) return [];
     if (near(BAG, 2.6)) return [['🥊 Pukul mantan', punch]];
     if (inPool(self.x, self.z)) return [['🪜 Naik dari kolam', climb]];
@@ -342,13 +352,15 @@ export function openWorld(place) {
   }
   function throwLine() {
     const power = fishing.power, clamp = (v, mid, half) => Math.max(mid - half, Math.min(mid + half, v));
-    const [x, z] = nearSea(self.x, self.z) ? seaTarget(self.x, self.z)
+    const sea = nearSea(self.x, self.z);
+    const [x, z] = sea ? [self.x, Math.max(self.z + 5, 66) + power * 20]
       : [clamp(self.x + (POND.x - self.x) * .6, POND.x, POND.w / 2 - .7), clamp(self.z + (POND.z - self.z) * .6, POND.z, POND.d / 2 - .7)];
     face([x, z]);
+    if (sea) { yaw = moveYaw = Math.PI + .45; pitch = -.16; } // agak serong supaya pelampung tidak tertutup badan
     animate('fish', { x, z });
     fishing.meter.remove();
     fishing = { bite: false, power };
-    note.textContent = `${powerName(power)} Kail dilempar…`;
+    note.textContent = `${powerName(power)} Lemparan ${Math.round(Math.hypot(x - self.x, z - self.z))} meter`;
     fishing.timer = setTimeout(() => {
       if (!fishing) return;
       fishing.bite = true; note.textContent = '❗ Ada ikan! Cepat tarik!';
@@ -465,6 +477,7 @@ export function openWorld(place) {
     const online = Date.now() - other.seen < 45000;
     if (online && other.tx !== null) {
       const dx = other.tx - other.x, dz = other.tz - other.z;
+      if (Math.hypot(dx, dz) > 30) { other.x = other.tx; other.z = other.tz; }
       other.moving = Math.hypot(dx, dz) > .08;
       other.x += dx * Math.min(1, dt * 4); other.z += dz * Math.min(1, dt * 4);
     }
@@ -477,12 +490,13 @@ export function openWorld(place) {
     const seated = self.emote?.k === 'sit';
     const big = !up && Math.hypot(self.x - WHEEL.x, self.z - WHEEL.z) < 13; // dekat bianglala: mundur & dongak
     const fid = onFun(self), fq = fid ? funPos(fid, now, second) : null;
-    const reach = home ? 5.6 : up ? 9 : fq ? 8.5 : big ? 10 : 6.8;
+    const reach = self.emote?.k === 'fish' && self.z > 55 ? 9 : home ? 5.6 : up ? 9 : fq ? 8.5 : big ? 10 : 6.8;
     const chute = sliding() >= 0 ? slidePos(sliding()) : null;
     const focus = (fq && { x: fq.x, y: fq.seat - 1, z: fq.z }) || up || chute || (bed ? { x: -8, y: 0, z: -8.6 } : { x: self.x, y: heightAt(self.x, self.z), z: self.z });
     const high = home ? 6.8 : up ? 3 : seated ? 2.8 : 4.2;
     const tilt = bed ? 0 : big ? pitch + .2 : pitch, rise = home ? 1.3 : 1.8;
     const eye = [focus.x + Math.sin(yaw) * reach, focus.y + Math.max(.9, high - Math.max(0, tilt) * 2.6 - Math.min(0, tilt) * 6), focus.z + Math.cos(yaw) * reach];
+    if (onZone(focus.x)) eye[1] = Math.max(eye[1], heightAt(eye[0], eye[2]) + 1.4);
     const target = [focus.x, focus.y + rise + tilt * reach, focus.z];
     // rumah menutupi pemain? (dicek di garis antara kamera dan pemain)
     const hidden = home || [.15, .3, .45, .6, .75].some((k) => inside({ x: self.x + (eye[0] - self.x) * k, z: self.z + (eye[2] - self.z) * k }));
@@ -490,7 +504,7 @@ export function openWorld(place) {
     door += ((atDoor ? 1 : 0) - door) * Math.min(1, dt * 6);
     // hanya gambar yang dekat pemain supaya tetap ringan (benda besar selalu digambar)
     const night = phase === 'malam';
-    let boxes = [...worldBoxes(state, now, night, focus), ...landBoxes(now, night), ...houseBoxes(hidden, eye, door, night), ...parkBoxes(now), ...trackBoxes(), ...fairBoxes(now, night, [self, ...(online ? [other] : [])].some((a) => a.emote?.swing)), ...bagBoxes(hitAt, now)]
+    let boxes = [...worldBoxes(state, now, night, focus), ...landBoxes(now, night), ...houseBoxes(hidden, eye, door, night), ...parkBoxes(now), ...startPost(), ...fairBoxes(now, night, [self, ...(online ? [other] : [])].some((a) => a.emote?.swing)), ...bagBoxes(hitAt, now), ...(onZone(focus.x) ? mountainBoxes(now, night) : [])]
       .filter((b) => b[1] > 7 || b[3] > 8 || b[5] > 8 || Math.hypot(b[0] - focus.x, b[2] - focus.z) < 36)
       .filter((b) => !blocksView(b, eye, focus)).concat(farBoxes(focus, night));
     const at_ = (list, x, z) => { const y = heightAt(x, z); return y ? list.map((b) => [b[0], b[1] + y, ...b.slice(2)]) : list; };
@@ -530,6 +544,7 @@ export function openWorld(place) {
       if (claiming < 0 && !up && Math.hypot(self.x - x, self.z - z) < 1.2) claim(i);
       if (Math.hypot(x - focus.x, z - focus.z) < 36) boxes.push(...heart(x, heightAt(x, z) + 1 + Math.sin(now / 350 + i) * .18, z, .7));
     });
+    if (pet && Math.hypot(buddy.x - self.x, buddy.z - self.z) > 40 && !state.noPet?.[me]) { buddy.x = self.x; buddy.z = self.z; }
     if (pet) { // hewan kita ikut jalan, masuk rumah lewat pintu
       const stored = state.noPet?.[me];
       const goal = stored ? (inside(buddy) ? { x: -2.5, z: -6.5 } : { x: HOUSE.door, z: HOUSE.z2 - .9 }) : inside(buddy) === home ? self : { x: HOUSE.door, z: HOUSE.z2 + (home ? -.9 : .9) };
@@ -599,5 +614,5 @@ export function openWorld(place) {
 }
 
 export const worldCard = () => h('div.card', {}, h('h4', {}, '💞 Pulau Cinta (3D)'),
-  h('p.muted', {}, 'Pulau kalian berdua: balap buggy, pantai, hutan kemah, bianglala, padang bunga, wahana, jajan, kado romantis, jual ikan, cari 10 hati, waterpark, samsak, peluk, lihat bintang jatuh, tidur berdua, hias rumah, berkebun, dan mancing. Pasanganmu muncul kalau dia juga sedang masuk.'),
+  h('p.muted', {}, 'Pulau kalian berdua: balap buggy, pantai, kemah di puncak gunung, bianglala, padang bunga, wahana, jajan, kado romantis, jual ikan, cari 10 hati, waterpark, samsak, peluk, lihat bintang jatuh, tidur berdua, hias rumah, berkebun, dan mancing. Pasanganmu muncul kalau dia juga sedang masuk.'),
   h('button.primary', { onclick: () => openWorld() }, 'Masuk Pulau Cinta'));

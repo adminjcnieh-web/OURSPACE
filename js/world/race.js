@@ -73,9 +73,12 @@ for (let i = 0, s = CAVE[0]; s <= CAVE[1]; i++, s += 2.6) {
 for (const s of CAVE) for (const d of [-7.5, -3.7, 0, 3.7, 7.5]) { const p = at(s, d); still.push(box(p.x, 8.2 - Math.abs(d) * .18, p.z, 5.6, 4, 4, '#57534e', BALL, 0, p.dir)); }
 for (const s of RAMPS) { const p = at(s); for (let k = 0; k < 4; k++) { const q = at(s - 3 + k); still.push(box(q.x, .12 + k * .12, q.z, HALF * 2 - 1, .16 + k * .2, 1, k % 2 ? '#f59e0b' : '#fbbf24', CUBE, .2, p.dir)); } }
 // pos balap di pantai (tempat tombol balap saat jalan kaki)
+const postFrom = still.length;
 for (const x of [18, 22]) still.push(box(x, -2.4, 53.5, .25, 3.2, .25, '#e2e8f0', TUBE));
 still.push(box(20, -.8, 53.5, 4.4, .7, .2, '#ec4899', CUBE, .4));
 for (let k = 0; k < 8; k++) still.push(box(18.25 + k * .5, -.8, 53.62, .5, .35, .05, k % 2 ? '#111827' : '#ffffff', CUBE, .3));
+const post = still.slice(postFrom);
+export const startPost = () => post;
 // garis start/finish dan gerbang
 {
   const p = at(0), y = heightAt(p.x, p.z);
