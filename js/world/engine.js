@@ -1,24 +1,24 @@
 // Mesin 3D mini (WebGL tanpa library): balok, bola, tabung, kerucut, dengan cahaya dan kabut.
-const VS = `attribute vec3 p, n; uniform mat4 vp; uniform vec3 at, size, color, sun, amb; uniform mediump vec3 eye; uniform mediump float glow; uniform float ry; varying vec3 c, w;
+const VS = `attribute vec3 p, n, q; uniform mat4 vp; uniform vec3 at, size, color, sun, amb; uniform mediump vec3 eye; uniform mediump float glow; uniform float ry; varying vec3 c, w;
 void main() { float s = sin(ry), k = cos(ry); mat3 r = mat3(k, 0., -s, 0., 1., 0., s, 0., k);
   vec3 world = r * (p * size) + at, normal = normalize(r * (n / max(size, vec3(.001))));
   float d = max(dot(normal, normalize(vec3(.45, .8, .4))), 0.);
-  vec3 lit = color * (amb * (.82 + .18 * normal.y) + sun * d);
+  vec3 lit = color * q * (amb * (.82 + .18 * normal.y) + sun * d);
   lit += sun * .12 * pow(1. - abs(dot(normal, normalize(eye - world))), 3.);
-  c = mix(lit, color, glow); w = world;
+  c = mix(lit, color * q, glow); w = world;
   gl_Position = vp * vec4(world, 1.); }`;
 const FS = 'precision mediump float; uniform vec3 eye, fog; uniform float glow; varying vec3 c, w; void main() { gl_FragColor = vec4(mix(c, fog, smoothstep(24., 62., distance(w, eye)) * (1. - glow * .75)), 1.); }';
 
 export const CUBE = 0, BALL = 1, TUBE = 2, CONE = 3;
 
-function shapes() {
+function shapes(LON = 14, LAT = 9) {
   const list = [[], [], [], []];
   const push = (s, p, n) => list[s].push(...p, ...n);
   for (const [n, u, v] of [[[1, 0, 0], [0, 1, 0], [0, 0, 1]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [0, 0, 1], [1, 0, 0]],
     [[0, -1, 0], [1, 0, 0], [0, 0, 1]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [0, 1, 0], [1, 0, 0]]]) {
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) push(CUBE, n.map((x, i) => (x + a * u[i] + b * v[i]) / 2), n);
   }
-  const LON = 14, LAT = 9, TAU = Math.PI * 2;
+  const TAU = Math.PI * 2;
   const ball = (i, j) => {
     const a = (i / LON) * TAU, b = (j / LAT) * Math.PI - Math.PI / 2;
     return [Math.cos(b) * Math.cos(a), Math.sin(b), Math.cos(b) * Math.sin(a)];
@@ -56,6 +56,21 @@ const lookAt = (eye, to) => {
 
 export const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 
+// memindahkan banyak benda diam ke satu jaring segitiga (x,y,z, normal, warna) supaya ringan di HP
+let cached;
+export function bake(items, out = []) {
+  const src = cached ||= shapes(7, 5); // versi ringan untuk pemandangan diam
+  for (const [x, y, z, sx, sy, sz, color, ry = 0, shape = CUBE, glow = 0] of items) {
+    const m = src[shape], s = Math.sin(ry), k = Math.cos(ry), lit = glow > .5 ? 1.25 : 1;
+    for (let i = 0; i < m.length; i += 6) {
+      const px = m[i] * sx, pz = m[i + 2] * sz;
+      const nx = m[i + 3] / Math.max(sx, .001), ny = m[i + 4] / Math.max(sy, .001), nz = m[i + 5] / Math.max(sz, .001), l = Math.hypot(nx, ny, nz) || 1;
+      out.push(x + k * px + s * pz, y + m[i + 1] * sy, z - s * px + k * pz, (k * nx + s * nz) / l, ny / l, (-s * nx + k * nz) / l, color[0] * lit, color[1] * lit, color[2] * lit);
+    }
+  }
+  return out;
+}
+
 export function createEngine(canvas) {
   const gl = canvas.getContext('webgl', { antialias: true, alpha: true, powerPreference: 'low-power' });
   if (!gl) return null;
@@ -73,20 +88,23 @@ export function createEngine(canvas) {
   const meshes = shapes(), range = [];
   let start = 0;
   for (const m of meshes) { range.push([start, m.length / 6]); start += m.length / 6; }
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  const shapeBuffer = gl.createBuffer(), big = new Map();
+  gl.bindBuffer(gl.ARRAY_BUFFER, shapeBuffer);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(meshes.flat()), gl.STATIC_DRAW);
-  ['p', 'n'].forEach((name, i) => {
-    const loc = gl.getAttribLocation(program, name);
-    gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 24, i * 12);
-  });
+  const [ap, an, aq] = ['p', 'n', 'q'].map((name) => gl.getAttribLocation(program, name));
+  gl.enableVertexAttribArray(ap); gl.enableVertexAttribArray(an);
+  const useShapes = () => {
+    gl.bindBuffer(gl.ARRAY_BUFFER, shapeBuffer);
+    gl.vertexAttribPointer(ap, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(an, 3, gl.FLOAT, false, 24, 12);
+    gl.disableVertexAttribArray(aq); gl.vertexAttrib3f(aq, 1, 1, 1);
+  };
   const u = Object.fromEntries(['vp', 'at', 'size', 'ry', 'color', 'eye', 'fog', 'sun', 'amb', 'glow'].map((n) => [n, gl.getUniformLocation(program, n)]));
   gl.enable(gl.DEPTH_TEST);
   let vp = new Float32Array(16);
 
   return {
     // benda: [x, y, z, lebar, tinggi, dalam, [r,g,b], putar, bentuk, menyala]
-    render(items, eye, target, light) {
+    render(items, eye, target, light, scenery = []) {
       const w = canvas.clientWidth, h = canvas.clientHeight;
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       gl.viewport(0, 0, w, h);
@@ -95,6 +113,19 @@ export function createEngine(canvas) {
       vp = mul(perspective(w < h ? 1.1 : 0.85, w / (h || 1), 0.2, 140), lookAt(eye, target));
       gl.uniformMatrix4fv(u.vp, false, vp);
       gl.uniform3fv(u.eye, eye); gl.uniform3fv(u.fog, light.fog); gl.uniform3fv(u.sun, light.sun); gl.uniform3fv(u.amb, light.amb);
+      // jaring besar (gunung, sungai): dikirim ke GPU sekali saja
+      for (const mesh of scenery) {
+        let b = big.get(mesh);
+        if (!b) {
+          big.set(mesh, b = gl.createBuffer());
+          gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
+        } else gl.bindBuffer(gl.ARRAY_BUFFER, b);
+        gl.vertexAttribPointer(ap, 3, gl.FLOAT, false, 36, 0); gl.vertexAttribPointer(an, 3, gl.FLOAT, false, 36, 12);
+        gl.enableVertexAttribArray(aq); gl.vertexAttribPointer(aq, 3, gl.FLOAT, false, 36, 24);
+        gl.uniform3f(u.at, 0, 0, 0); gl.uniform3f(u.size, 1, 1, 1); gl.uniform3f(u.color, 1, 1, 1); gl.uniform1f(u.ry, 0); gl.uniform1f(u.glow, 0);
+        gl.drawArrays(gl.TRIANGLES, 0, mesh.length / 9);
+      }
+      useShapes();
       for (const [x, y, z, sx, sy, sz, color, ry = 0, shape = CUBE, glow = 0] of items) {
         gl.uniform3f(u.at, x, y, z);
         gl.uniform3f(u.size, sx, sy, sz);

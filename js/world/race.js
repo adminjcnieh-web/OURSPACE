@@ -5,6 +5,7 @@ import { S, nameOf } from '../core/state.js';
 import { createEngine, rgb, CUBE, BALL, TUBE, CONE } from './engine.js';
 import { LIGHTS, lookNumber, phaseOf, worldBoxes } from './scene.js';
 import { heightAt, landBoxes, blocksView, farBoxes } from './land.js';
+import { mountainScenery, mountainBoxes } from './mountain.js';
 import { parkBoxes } from './fun.js';
 
 const LAPS = 2, HALF = 4.5;
@@ -15,9 +16,9 @@ const PTS = [];
 const line = (x1, z1, x2, z2) => { const n = Math.ceil(Math.hypot(x2 - x1, z2 - z1) / 1.2); for (let i = 0; i < n; i++) PTS.push([x1 + ((x2 - x1) * i) / n, z1 + ((z2 - z1) * i) / n]); };
 const bend = (cx, cz, from) => { for (let i = 0; i < 18; i++) { const a = from + (i / 18) * (Math.PI / 2); PTS.push([cx + 14 * Math.cos(a), cz + 14 * Math.sin(a)]); } };
 // sisi selatan lewat jembatan di atas laut, supaya pantainya bebas buat santai
-line(20, 76, -54, 76); bend(-54, 62, Math.PI / 2);
-line(-68, 62, -68, -46); bend(-54, -46, Math.PI);
-line(-54, -60, 54, -60); bend(54, -46, -Math.PI / 2);
+line(20, 76, -144, 76); bend(-144, 62, Math.PI / 2);
+line(-158, 62, -158, -46); bend(-144, -46, Math.PI);
+line(-144, -60, 54, -60); bend(54, -46, -Math.PI / 2);
 line(68, -46, 68, 62); bend(54, 62, 0);
 line(54, 76, 20, 76);
 const N = PTS.length;
@@ -33,8 +34,8 @@ export function at(s, d = 0) {
   return { x: ax + (bx - ax) * k - Math.cos(dir) * d, z: az + (bz - az) * k + Math.sin(dir) * d, dir };
 }
 const along = (x, z) => DIST[PTS.reduce((best, q, i) => (Math.hypot(q[0] - x, q[1] - z) < Math.hypot(PTS[best][0] - x, PTS[best][1] - z) ? i : best), 0)];
-const CAVE = [along(-68, -6), along(-68, -44)]; // goa di sisi barat, di belakang hutan kemah
-const RAMPS = [along(-68, 5), along(68, 5)];
+const CAVE = [along(-158, -6), along(-158, -44)]; // goa di sisi barat, di balik gunung
+const RAMPS = [along(-158, 5), along(68, 5)];
 const BOOSTS = [[LENGTH * .12, 0], [LENGTH * .46, -2.4], [LENGTH * .64, 2], [LENGTH * .8, 2.4]];
 const ROCKS = [[.08, 2.5], [.17, -2.8], [.23, 1], [.37, -1.5], [.42, 2.8], [.52, 0], [.6, -2.5], [.68, 2.6], [.76, -.5], [.92, -2.6], [.96, 2]].map(([k, d]) => [LENGTH * k, d]);
 const COINS = Array.from({ length: 30 }, (_, i) => [LENGTH * (.05 + i * .031), Math.sin(i * .9) * 3]);
@@ -225,7 +226,7 @@ export function openRace(back) {
     const target = [ahead.x, heightAt(ahead.x, ahead.z) + 1.1 + y * .5, ahead.z];
     // pemandangan pulau yang sama dengan dunia jalan kaki
     const night = phase === 'malam', focus = { x: me_.x, y: heightAt(me_.x, me_.z), z: me_.z };
-    const boxes = [...worldBoxes(island, now, night, focus), ...landBoxes(now, night), ...parkBoxes(now), ...still]
+    const boxes = [...worldBoxes(island, now, night, focus), ...landBoxes(now, night), ...parkBoxes(now), ...still, ...mountainBoxes(now, night, focus)]
       .filter((b) => b[1] > 7 || b[3] > 8 || b[5] > 8 || Math.hypot(b[0] - me_.x, b[2] - me_.z) < 46)
       .filter((b) => !blocksView(b, eye, focus)).concat(farBoxes(focus, night));
     const lap = Math.max(0, Math.floor(car.s / LENGTH));
@@ -246,7 +247,7 @@ export function openRace(back) {
       boxes.push(...buggy(friend.s, friend.d, 0, 0, second ? '#ec4899' : '#8b5cf6', ...style(partner, Number(!second)), now));
     }
     boxes.push(...buggy(bot.s, Math.sin(bot.s / 14) * 2.8, 0, 0, '#22c55e', '#1f2937', '#111827', now));
-    engine.render(boxes, eye, target, LIGHTS[cave ? 'malam' : phase]);
+    engine.render(boxes, eye, target, LIGHTS[cave ? 'malam' : phase], mountainScenery());
     const rank = 1 + [bot.s, ...(online ? [friend.s] : [])].filter((s) => s > car.s).length;
     info.textContent = state === 'run' ? `Putaran ${Math.min(LAPS, lap + 1)}/${LAPS} · #${rank} · ⏱️ ${clock(now - began)} · 🪙 ${coins}`
       : `Rekor: kamu ${best[me] ? clock(best[me]) : '-'} · ${nameOf(partner)} ${best[partner] ? clock(best[partner]) : '-'}`;

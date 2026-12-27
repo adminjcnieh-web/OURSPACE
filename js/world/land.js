@@ -2,13 +2,13 @@
 // pasar malam di timur, padang bunga dan Bukit Bintang di utara.
 import { rgb, CUBE, BALL, TUBE, CONE } from './engine.js';
 import { SWING } from './fair.js';
-import { onZone, mountHeight, mountWalkable, trailGate } from './mountain.js';
+import { inMountain, mountHeight, mountWalkable } from './mountain.js';
 export { SWING };
 
 export const WHEEL = { x: 48, z: -3, y: 6, r: 5 };
 export const RIDE_TIME = 30;
 export const PLACES = {
-  rumah: ['🏡 Rumah & kebun', 0, 2], pantai: ['🏖️ Pantai', 0, 51], hutan: ['⛰️ Gunung kemah (naik)', -41, 0, 1.57],
+  rumah: ['🏡 Rumah & kebun', 0, 2], pantai: ['🏖️ Pantai', 0, 51], hutan: ['⛰️ Kaki gunung (jalur naik)', -57, 0, 1.57], puncak: ['🏕️ Kemah di puncak', -97, 4, .9], terjun: ['🌊 Air terjun & sungai', -66.5, 37, .95, .14],
   pasar: ['🎡 Pasar malam', 48, .5], bunga: ['🌸 Padang bunga', 0, -38], bintang: ['🌠 Bukit Bintang', -34, -32],
   balap: ['🚙 Gerbang balap (pantai)', 20, 50, Math.PI],
   air: ['🏊 Waterpark', 45, 15.5, 2.36], samsak: ['🥊 Samsak mantan', 6, 1],
@@ -18,16 +18,16 @@ export const PLACES = {
 export const HILL = [-34, -36];
 // Bukit Bintang: bukit bertingkat setinggi 3, puncaknya datar
 export const heightAt = (x, z) => {
-  if (onZone(x)) return mountHeight(x, z);
+  if (inMountain(x, z) && (z <= 47)) return mountHeight(x, z);
   if (z > 38) return z >= 47 ? -4 : (-4 * (z - 38)) / 9;
   return Math.max(0, Math.min(3, (12 - Math.hypot(x - HILL[0], z - HILL[1])) / 2));
 };
 export const PIER = 9; // dermaga kayu di pantai (x), sampai z 70
 const onPier = (x, z) => Math.abs(x - PIER) < 1.3 && z > 56;
-export const clampLand = (x, z) => (onZone(x) ? [x, z] : [Math.max(-60, Math.min(60, x)), Math.max(-55, Math.min(onPier(x, z) ? 69.5 : 62, z))]);
-export const nearSea = (x, z) => !onZone(x) && z > 57.5;
+export const clampLand = (x, z) => (inMountain(x, z) && z <= 45 ? [x, z] : [Math.max(-60, Math.min(60, x)), Math.max(-55, Math.min(onPier(x, z) ? 69.5 : 62, z))]);
+export const nearSea = (x, z) => x > -62 && z > 57.5;
 export const seaTarget = (x, z) => [x, 64.5];
-export const blockedLand = (x, z) => (onZone(x) ? !mountWalkable(x, z) : (z > 61 && !onPier(x, z)) || (z > 37.6 && z < 47 && Math.abs(x) > 5.6)
+export const blockedLand = (x, z) => (x < -60 ? !mountWalkable(x, z) : (z > 61 && !onPier(x, z)) || (z > 37.6 && z < 47 && Math.abs(x) > 5.6)
   || Math.hypot(x - WHEEL.x, z - WHEEL.z) < 1.6 || false);
 
 const box = (x, y, z, sx, sy, sz, hex, shape = CUBE, glow = 0, ry = 0) => [x, y, z, sx, sy, sz, rgb(hex), ry, shape, glow];
@@ -38,11 +38,12 @@ const cone = (x, y, z, sx, sy, hex, glow = 0) => box(x, y, z, sx, sy, sx, hex, C
 // ---------- benda diam (dibuat sekali saja) ----------
 const still = [
   box(0, -5.2, 0, 460, 1, 460, '#1e90c8'), // laut di sekeliling pulau
-  box(0, -2.5, -13.5, 150, 5, 103, '#4ade80'), // dataran (z -65..38)
-  box(0, -2.6, 38.05, 150, 4.8, .1, '#8b5a2b'),
-  box(0, -4.55, 50, 170, 1.1, 26, '#fde7b0'), // pasir (z 37..63)
+  box(8.5, -2.5, -13.5, 133, 5, 103, '#4ade80'), // dataran (z -65..38)
+  box(-112, -2.53, -9, 108, 5, 112, '#4ade80'), // dataran barat di bawah gunung (z -65..47)
+  box(8.5, -2.6, 38.05, 133, 4.8, .1, '#8b5a2b'),
+  box(-40, -4.55, 50, 250, 1.1, 26, '#fde7b0'), // pasir (z 37..63)
   box(0, -4.55, 143, 420, 1.24, 160, '#22a7d8'), // laut sampai cakrawala
-  box(0, -3.9, 63, 170, .06, .8, '#ffffff', CUBE, .5),
+  box(-40, -3.9, 63, 250, .06, .8, '#ffffff', CUBE, .5),
 ];
 for (let i = 0; i < 12; i++) { // tangga turun dengan pagar
   const z = 38 + i * .75 + .375, y = -(i + 1) / 3;
@@ -76,8 +77,7 @@ for (let i = 0; i < 260; i++) {
   const road = (Math.abs(z - 1) < 6 && Math.abs(x) < 46) || (Math.abs(x) < 6) || (z < -18 && z > -40 && x > -34 && x < 3);
   if (!road && Math.abs(z + 60) > 6.5 && !(x > -19 && x < 29 && z < -33) && !clear.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r)) pine(x, z, .8 + rand(i) * .7);
 }
-// kaki gunung: gerbang dan jamur
-still.push(...trailGate());
+// jamur di kaki gunung
 for (let i = 0; i < 9; i++) {
   const x = -42 - ((i * 5) % 12), z = 5 + (i % 4) * 2;
   still.push(tube(x, .18, z, .16, .36, .16, '#fef3c7'), cone(x, .46, z, .6, .3, '#ef4444'));

@@ -209,3 +209,16 @@ body:has(.viewer.world) #toasts { z-index: 50; }
 .fish-row .art{width:54px;flex:none}
 .fish-row .art svg{width:100%;display:block}
 .fish-row span{flex:1}
+
+/* chat di dalam dunia */
+.w-chatbtn{position:relative}
+.w-chatbtn b{position:absolute;right:-4px;top:-4px;min-width:18px;height:18px;border-radius:9px;background:#f43f5e;color:#fff;font-size:.7rem;line-height:18px}
+.w-chat{position:absolute;left:50%;top:6px;transform:translateX(-50%);width:min(380px,74vw);max-height:calc(100% - 12px);display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:18px;background:#160f2eee;color:#fff;z-index:6}
+.w-chat[hidden]{display:none}
+.w-chat form{display:flex;gap:6px;margin:0}
+.w-chat input{flex:1;min-width:0;padding:8px 12px;border-radius:14px;border:1px solid #ffffff44;background:#ffffff14;color:#fff;font:inherit;user-select:text;-webkit-user-select:text}
+.w-chat .list{overflow-y:auto;min-height:40px;max-height:min(46vh,200px);display:flex;flex-direction:column;gap:4px;touch-action:pan-y}
+.w-chat p{margin:0;align-self:flex-start;max-width:85%;padding:6px 10px;border-radius:12px;background:#ffffff1c;word-break:break-word;white-space:pre-wrap}
+.w-chat p.mine{align-self:flex-end;background:linear-gradient(135deg,#a855f7,#ec4899)}
+.w-chat p small{display:block;opacity:.7;font-size:.7rem}
+.w-say{white-space:normal!important;width:max-content;max-width:190px;background:#fff!important;color:#1f1147!important;border-radius:14px!important;padding:5px 10px!important;word-break:break-word;text-align:center}

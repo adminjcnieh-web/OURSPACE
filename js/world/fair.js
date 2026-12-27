@@ -142,6 +142,7 @@ export function foodBoxes(a, id, time, drop = 0) {
   const s = Math.sin(a.r), c = Math.cos(a.r), bite = Math.max(0, Math.sin(time / 260));
   const hand = .35 - bite * .28, y = 1.25 + bite * .6 - drop, f = .55 - bite * .1;
   const p = (dx, dy, dz, sx, sy, sz, hex, shape = BALL) => box(a.x + (hand + dx) * c + (f + dz) * s, y + dy, a.z - (hand + dx) * s + (f + dz) * c, sx, sy, sz, hex, shape, .2, a.r);
+  if (id === 'marshmallow') return [p(0, -.1, .1, .05, .75, .05, '#78350f', CUBE), p(0, .34, .1, .2, .22, .2, '#fff7ed'), p(0, .5, .1, .16, .12, .16, '#d97706')];
   if (id === 'sate') return [p(0, 0, 0, .04, .7, .04, '#fde68a', CUBE), ...[0, .15, .3].map((k) => p(0, k, 0, .17, .14, .17, '#9a3412'))];
   if (id === 'eskrim') return [box(p(0, 0, 0, 1, 1, 1, '#000000')[0], y, p(0, 0, 0, 1, 1, 1, '#000000')[2], .22, -.38, .22, '#d97706', CONE), p(0, .26, 0, .3, .28, .3, '#f9a8d4'), p(0, .48, 0, .22, .22, .22, '#fef3c7')];
   if (id === 'gulali') return [p(0, 0, 0, .05, .5, .05, '#ffffff', CUBE), p(0, .45, 0, .55, .5, .55, '#f9a8d4'), p(.14, .58, 0, .32, .3, .32, '#fbcfe8')];

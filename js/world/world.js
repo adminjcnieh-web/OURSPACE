@@ -13,7 +13,8 @@ import { sendPush } from '../notifications/notifications.js';
 import { openRace, startPost } from './race.js';
 import { RIDES, RIDE_SECONDS, STALL, TABLES, GAZEBO, fairBoxes, fairBlocked, funPos, swingPos, inGarden, foodBoxes } from './fair.js';
 import { createGifts } from './gifts.js';
-import { TOP, TRAILHEAD, START, SUMMIT, DOWN, onZone, mountainBoxes } from './mountain.js';
+import { PEAK, around, mountainScenery, mountainBoxes } from './mountain.js';
+import { createWorldChat } from './worldchat.js';
 import { season, rollFish, powerName, fishTitle, fishSVG, FISH, MUTS } from './fishing.js';
 import { createSky } from './stargaze.js';
 import { startTalk } from './talk.js';
@@ -26,13 +27,14 @@ const fresh = () => ({ coins: 30, furn: {}, plots: {}, bag: {}, look: {}, dex: {
 export function openWorld(place) {
   const me = S.user.uid, partner = S.partnerId, second = S.room.memberIds[1] === me;
   const canvas = h('canvas'), stick = h('div.w-stick', {}, h('i')), actions = h('div.w-actions'), coins = h('b.w-coins');
+  const talkBox = createWorldChat();
   const tags = [h('span.w-tag'), h('span.w-tag')], bagTag = h('span.w-tag', {}, 'MANTAN'), note = h('div.w-note');
   const emotes = h('div.w-emotes', {}, [['hug', '🤗'], ['jump', '⤴️'], ['dance', '💃'], ['love', '💗'], ['gift', '💝']].map(([k, icon]) => h('button', {
     'aria-label': k, onclick: () => { if (k === 'gift') return gifts.menu(); if (asleep(me) || self.emote?.k === 'sit' || self.emote?.k === 'wahana' || sliding() >= 0) return; if (k === 'hug') return hug(); self.emote = { k, at: Date.now() }; sentAt = 0; sent = ''; navigator.vibrate?.(30); },
   }, icon)));
   const root = h('div.viewer.world', {}, canvas, ...tags, bagTag, stick, actions, note, emotes,
     h('div.w-top', {}, h('button.icon', { 'aria-label': 'Tutup', onclick: close }, '✕'), coins,
-      h('button.icon', { 'aria-label': 'Peta', onclick: travel }, '🗺️'), h('button.icon', { onclick: () => run(wardrobe) }, '👕'), h('button.icon', { onclick: bag }, '🎒'), h('button.icon', { 'aria-label': 'Pet', onclick: () => run(togglePet) }, '🐾')));
+      h('button.icon', { 'aria-label': 'Peta', onclick: travel }, '🗺️'), h('button.icon', { onclick: () => run(wardrobe) }, '👕'), talkBox.button, h('button.icon', { onclick: bag }, '🎒'), h('button.icon', { 'aria-label': 'Pet', onclick: () => run(togglePet) }, '🐾')));
   document.body.append(root);
   // layar penuh + mendatar (halaman utuh yang dibuat penuh, supaya popup tetap kelihatan)
   Promise.resolve(document.documentElement.requestFullscreen?.()).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
@@ -92,6 +94,11 @@ export function openWorld(place) {
   label();
 
   const sky = createSky(root);
+  const stepping = (a, speed, dt) => {
+    a.stride = (a.stride || 0) + (Math.min(1, speed) - (a.stride || 0)) * Math.min(1, dt * 10);
+    a.phase = ((a.phase || 0) + dt * 10.5 * Math.min(1, speed)) % (Math.PI * 2);
+  };
+  root.append(talkBox.panel);
   gifts = createGifts({ root, change, getState: () => state, love: () => animate('love') });
   gifts.check(state);
   const togglePet = () => change((s) => {
@@ -165,10 +172,10 @@ export function openWorld(place) {
   }
   function travel() {
     if (asleep(me)) return toast('Sstt… kamu lagi tidur 😴');
-    const m = modal('🗺️ Pulau Cinta: mau ke mana?', h('div.menu', {}, Object.values(PLACES).map(([text, x, z, view]) => h('button', {
+    const m = modal('🗺️ Pulau Cinta: mau ke mana?', h('div.menu', {}, Object.values(PLACES).map(([text, x, z, view, tilt]) => h('button', {
       onclick: () => {
         endFish(); self.emote = null; note.textContent = '';
-        self.x = x + (second ? 1 : -1); self.z = z; yaw = moveYaw = view ?? (z > 40 ? Math.PI : 0); pitch = 0; buddy.x = self.x - 1.8; buddy.z = z - .6; sentAt = 0; sent = '';
+        self.x = x + (second ? 1 : -1); self.z = z; yaw = moveYaw = view ?? (z > 40 ? Math.PI : 0); pitch = tilt ?? 0; buddy.x = self.x - 1.8; buddy.z = z - .6; sentAt = 0; sent = '';
         m.close();
       },
     }, text)), h('button', { onclick: () => { m.close(); race(); } }, '🏁 Balap buggy 3D')));
@@ -254,24 +261,17 @@ export function openWorld(place) {
   const SEATS = [ // [dekat di sini, tombol, x, z, arah, tinggi, tambahan, syarat]
     [[-4.6, -7.4], '🛋️ Duduk di sofa', -4.6, -7.75, 0, .65, {}, 'sofa'],
     [[-4.6, -4.8], '🍰 Makan kue', -4.6, -4.75, Math.PI, .6, { food: true }, 'table'],
-    ...[-1, 1].map((k) => [[SUMMIT[0] - .6, SUMMIT[1] + k * 2.4], '🔥 Duduk & ngobrol', SUMMIT[0] - .6, SUMMIT[1] + k * 2.4, k < 0 ? 0 : Math.PI, .6, { fire: true }]),
+    ...[-1, 1].map((k) => [[PEAK[0] - .6, PEAK[1] + k * 2.4], '🔥 Duduk & ngobrol', PEAK[0] - .6, PEAK[1] + k * 2.4, k < 0 ? 0 : Math.PI, .65, { fire: true }]),
+    [[PEAK[0], PEAK[1] - 8], '🛏️ Santai di tempat tidur gantung', PEAK[0] + (second ? .8 : -.8), PEAK[1] - 8.6, 0, .75, {}],
+    [around(10.4, 5.75), '🌄 Duduk lihat pemandangan', ...around(10.6, 5.75 + (second ? .09 : -.09)), Math.PI / 2 - 5.75, .55, {}],
     [[-3.3, 53.4], '🏖️ Duduk santai', -3.3, 53.4, 0, .2], [[5.7, 54.4], '🏖️ Duduk santai', 5.7, 54.4, 0, .2],
     [SWING, '🌸 Main ayunan', SWING[0] + (second ? .55 : -.55), SWING[1], 0, .9, { swing: true }],
     ...TABLES.flatMap(([x, z]) => [[[x, z + 1.1], '🪑 Duduk di meja', x, z + 1.1, Math.PI, .65, { table: true }], [[x, z - 1.1], '🪑 Duduk di meja', x, z - 1.1, 0, .65, { table: true }]]),
     [[GAZEBO[0], GAZEBO[1] - .5], '💞 Duduk di gazebo', GAZEBO[0] + (second ? .55 : -.55), GAZEBO[1] - .8, 0, .65, { food: false }],
   ];
 
-  function teleport([x, z], view) {
-    self.x = x + (second ? .7 : -.7); self.z = z; self.emote = null; yaw = moveYaw = view; pitch = 0; sentAt = 0; sent = '';
-    buddy.x = self.x; buddy.z = z; endFish();
-  }
   function choices() {
     if (asleep(me)) return [];
-    if (!self.emote) {
-      if (near(TRAILHEAD, 3.4)) return [['⛰️ Naik gunung', () => { teleport(START, -Math.PI / 2); toast('Ayo mendaki! Ikuti jalan tanahnya sampai puncak 🏕️'); }]];
-      if (near(START, 2.6)) return [['🌳 Kembali ke pulau', () => teleport([-42, 0], Math.PI / 2)]];
-      if (near(DOWN, 2.6)) return [['⬇️ Turun gunung', () => teleport([-42, 0], Math.PI / 2)]];
-    }
     if (sliding() >= 0) return [];
     if (near(BAG, 2.6)) return [['🥊 Pukul mantan', punch]];
     if (inPool(self.x, self.z)) return [['🪜 Naik dari kolam', climb]];
@@ -279,6 +279,7 @@ export function openWorld(place) {
     if (poolEdge() < 2.4) return [['🏊 Renang', dive]];
     if (near(GATE, 3)) return [['🏁 Balap buggy', race]];
     if (onFun(self)) return [['⬇️ Turun', getOff]];
+    if (self.emote?.k === 'sit' && self.emote.fire) return [['🍡 Bakar marshmallow', () => eat('marshmallow')], ['🧍 Berdiri', stand]];
     if (self.emote?.k === 'sit' && self.emote.table) return [['🍢 Jajan', () => gifts.food(eat)], ['🧍 Berdiri', stand]];
     if (self.emote?.k === 'sit') return [...(self.emote.gaze ? [['✍️ Tulis harapan', () => sky.write()]] : []), ['🧍 Berdiri', stand]];
     if (near(HILL, 9)) return [['🔭 Duduk lihat bintang', gaze]];
@@ -446,16 +447,27 @@ export function openWorld(place) {
       self.emote = null; self.x = SLIDE.end[0]; self.z = SLIDE.end[2]; sentAt = 0; sent = '';
     }
     self.moving = !bed && sliding() < 0 && Math.hypot(ix, iy) > .15;
+    let wx = 0, wz = 0; // arah yang diminta joystick
     if (self.moving) {
       if (stickId === null && !Object.values(keys).some(Boolean)) moveYaw = yaw;
-      const vx = ix * Math.cos(moveYaw) + iy * Math.sin(moveYaw), vz = -ix * Math.sin(moveYaw) + iy * Math.cos(moveYaw);
+      wx = ix * Math.cos(moveYaw) + iy * Math.sin(moveYaw); wz = -ix * Math.sin(moveYaw) + iy * Math.cos(moveYaw);
+    }
+    // percepatan halus: tidak langsung lari, tidak langsung berhenti
+    const soft = Math.min(1, dt * (self.moving ? 9 : 14));
+    self.vx = (self.vx || 0) + (wx - (self.vx || 0)) * soft; self.vz = (self.vz || 0) + (wz - (self.vz || 0)) * soft;
+    stepping(self, Math.hypot(self.vx, self.vz), dt);
+    if (self.moving) {
+      const vx = self.vx, vz = self.vz;
       let x = self.x + vx * (inPool(self.x, self.z) ? 3.6 : 6.2) * dt, z = self.z + vz * (inPool(self.x, self.z) ? 3.6 : 6.2) * dt;
       [x, z] = clampLand(x, z);
       const wet = (a, b) => Math.abs(a - POND.x) < POND.w / 2 && Math.abs(b - POND.z) < POND.d / 2;
       const wall = (a, b) => blocked(a, b) || blockedLand(a, b) || fairBlocked(a, b) || inPool(a, b) !== inPool(self.x, self.z) || Math.hypot(a - FOUNTAIN[0], b - FOUNTAIN[1]) < 1.5;
-      if (!wet(x, self.z) && !wall(x, self.z)) self.x = x;
-      if (!wet(self.x, z) && !wall(self.x, z)) self.z = z;
-      self.r = Math.atan2(vx, vz);
+      // di gunung: tidak bisa memanjat tebing
+      const cliff = (a, b) => (a < -60 || self.x < -60) && Math.abs(heightAt(a, b) - heightAt(self.x, self.z)) > .8;
+      if (!wet(x, self.z) && !wall(x, self.z) && !cliff(x, self.z)) self.x = x;
+      if (!wet(self.x, z) && !wall(self.x, z) && !cliff(self.x, z)) self.z = z;
+      const want = Math.atan2(wx, wz);
+      self.r += Math.atan2(Math.sin(want - self.r), Math.cos(want - self.r)) * Math.min(1, dt * 12); // badan berputar halus
       // kamera pelan-pelan ikut ke arah jalan
       if (lookId === null && !inside(self) && iy < .5) { // jalan mundur: kamera diam
         const turn = Math.atan2(Math.sin(self.r + Math.PI - yaw), Math.cos(self.r + Math.PI - yaw));
@@ -470,16 +482,20 @@ export function openWorld(place) {
     }
     // kirim posisi paling sering sekali per detik, hanya kalau berubah (hemat kuota)
     const spot = `${self.x.toFixed(1)},${self.z.toFixed(1)}`;
-    if ((spot !== sent && now - sentAt > 1000) || now - sentAt > 20000) {
+    if ((spot !== sent && now - sentAt > 700) || now - sentAt > 20000) {
       sent = spot; sentAt = now;
       setDoc(posRef(me), { x: +self.x.toFixed(2), z: +self.z.toFixed(2), r: +self.r.toFixed(2), at: Date.now(), ...(self.emote && { e: self.emote }) }).catch(() => {});
     }
     const online = Date.now() - other.seen < 45000;
     if (online && other.tx !== null) {
-      const dx = other.tx - other.x, dz = other.tz - other.z;
-      if (Math.hypot(dx, dz) > 30) { other.x = other.tx; other.z = other.tz; }
-      other.moving = Math.hypot(dx, dz) > .08;
-      other.x += dx * Math.min(1, dt * 4); other.z += dz * Math.min(1, dt * 4);
+      const dx = other.tx - other.x, dz = other.tz - other.z, gap = Math.hypot(dx, dz);
+      if (gap > 30) { other.x = other.tx; other.z = other.tz; }
+      else if (gap > .03) { // jalan dengan kecepatan rata, tidak tersendat antar kiriman posisi
+        const k = Math.min(1, (Math.max(3, gap * 1.6) * dt) / gap);
+        other.x += dx * k; other.z += dz * k;
+      }
+      other.moving = gap > .15;
+      stepping(other, other.moving ? 1 : 0, dt);
     }
     const next = phaseOf(new Date().getHours());
     if (next !== phase) { phase = next; root.style.background = LIGHTS[phase].css; }
@@ -496,7 +512,8 @@ export function openWorld(place) {
     const high = home ? 6.8 : up ? 3 : seated ? 2.8 : 4.2;
     const tilt = bed ? 0 : big ? pitch + .2 : pitch, rise = home ? 1.3 : 1.8;
     const eye = [focus.x + Math.sin(yaw) * reach, focus.y + Math.max(.9, high - Math.max(0, tilt) * 2.6 - Math.min(0, tilt) * 6), focus.z + Math.cos(yaw) * reach];
-    if (onZone(focus.x)) eye[1] = Math.max(eye[1], heightAt(eye[0], eye[2]) + 1.4);
+    // kamera tidak menembus lereng gunung
+    if (focus.x < -56) for (const k of [1, .66, .4]) eye[1] = Math.max(eye[1], focus.y + 1 + (heightAt(focus.x + (eye[0] - focus.x) * k, focus.z + (eye[2] - focus.z) * k) + 1.3 - focus.y - 1) / k);
     const target = [focus.x, focus.y + rise + tilt * reach, focus.z];
     // rumah menutupi pemain? (dicek di garis antara kamera dan pemain)
     const hidden = home || [.15, .3, .45, .6, .75].some((k) => inside({ x: self.x + (eye[0] - self.x) * k, z: self.z + (eye[2] - self.z) * k }));
@@ -504,7 +521,7 @@ export function openWorld(place) {
     door += ((atDoor ? 1 : 0) - door) * Math.min(1, dt * 6);
     // hanya gambar yang dekat pemain supaya tetap ringan (benda besar selalu digambar)
     const night = phase === 'malam';
-    let boxes = [...worldBoxes(state, now, night, focus), ...landBoxes(now, night), ...houseBoxes(hidden, eye, door, night), ...parkBoxes(now), ...startPost(), ...fairBoxes(now, night, [self, ...(online ? [other] : [])].some((a) => a.emote?.swing)), ...bagBoxes(hitAt, now), ...(onZone(focus.x) ? mountainBoxes(now, night) : [])]
+    let boxes = [...worldBoxes(state, now, night, focus), ...landBoxes(now, night), ...houseBoxes(hidden, eye, door, night), ...parkBoxes(now), ...startPost(), ...fairBoxes(now, night, [self, ...(online ? [other] : [])].some((a) => a.emote?.swing)), ...bagBoxes(hitAt, now), ...mountainBoxes(now, night, focus)]
       .filter((b) => b[1] > 7 || b[3] > 8 || b[5] > 8 || Math.hypot(b[0] - focus.x, b[2] - focus.z) < 36)
       .filter((b) => !blocksView(b, eye, focus)).concat(farBoxes(focus, night));
     const at_ = (list, x, z) => { const y = heightAt(x, z); return y ? list.map((b) => [b[0], b[1] + y, ...b.slice(2)]) : list; };
@@ -569,7 +586,7 @@ export function openWorld(place) {
     // mic nyala otomatis selama duduk di api unggun
     if (self.emote?.fire && !talk) talk = startTalk(root, me, partner, !second, nameOf(partner));
     else if (!self.emote?.fire && talk) { talk(); talk = null; }
-    engine.render(boxes, eye, target, LIGHTS[phase]);
+    engine.render(boxes, eye, target, LIGHTS[phase], mountainScenery());
     const sign = Math.hypot(self.x - BAG[0], self.z - BAG[1]) < 16 && engine.project(BAG[0], 2.75, BAG[1]);
     bagTag.hidden = !sign;
     if (sign) bagTag.style.transform = `translate(${sign[0]}px, ${sign[1]}px) translate(-50%, -100%)`;
@@ -579,7 +596,8 @@ export function openWorld(place) {
       const at = q ? { x: q.x, y: q.seat - .6, z: q.z } : i === 0 && chute ? chute : riding(a) >= 0 ? ridePos(riding(a), (i === 0) === second) : { x: a.x, y: heightAt(a.x, a.z), z: a.z };
       const p = show && (pillow ? engine.project(pillow, 1.9, -7.9) : engine.project(at.x, at.y + (riding(a) >= 0 ? 3.3 : 2.85), at.z));
       tags[i].hidden = !p;
-      if (p) { tags[i].textContent = name; tags[i].style.transform = `translate(${p[0]}px, ${p[1]}px) translate(-50%, -100%)`; }
+      const said = talkBox.say(i === 0 ? me : partner); // gelembung chat di atas kepala
+      if (p) { tags[i].textContent = said || name; tags[i].classList.toggle('w-say', !!said); tags[i].style.transform = `translate(${p[0]}px, ${p[1]}px) translate(-50%, -100%)`; }
     });
     if (fishing?.meter) { // bar naik-turun
       const k = ((now - fishing.t0) / 900) % 2;
@@ -596,7 +614,7 @@ export function openWorld(place) {
   function close() {
     closed = true;
     cancelAnimationFrame(raf);
-    endFish();
+    endFish(); talkBox.destroy();
     talk?.(); sky.close();
     document.removeEventListener('visibilitychange', hidden_);
     offs.forEach((off) => off());

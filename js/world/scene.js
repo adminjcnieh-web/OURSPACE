@@ -117,24 +117,29 @@ export function avatarBoxes(a, look, second, time) {
   const lift = emote === 'jump' && age < .8 ? Math.sin((age / .8) * Math.PI) * 1.3 : emote === 'dance' ? Math.abs(Math.sin(age * 9)) * .3 : 0;
   const r = a.r + (emote === 'dance' ? age * 7 : 0);
   const s = Math.sin(r), c = Math.cos(r);
-  const step = a.moving ? Math.sin(time / 110) * .24 : 0;
+  // langkah: fase mengikuti waktu, ayunan naik-turun halus saat mulai dan berhenti
+  const stride = a.stride ?? (a.moving ? 1 : 0), phase = a.phase ?? time / 95;
+  const step = Math.sin(phase) * .3 * stride, bob = Math.abs(Math.cos(phase)) * .08 * stride;
   const wave = emote === 'dance' ? .55 : emote === 'love' ? .35 : 0;
   const part = (dx, y, dz, sx, sy, sz, hex, shape = CUBE, glow = 0) => {
     if (reach && Math.abs(dx) > .45) { dz += .3; y += .08; dx *= .75; }
     if (emote === 'hug' && Math.abs(dx) > .45) { dz += .42; y += .12; dx *= .62; }
     if (emote === 'punch' && Math.abs(dx) > .45 && (dx > 0) === (age * 10 % 2 < 1)) { dz += .65; y += .3; dx *= .5; }
     if (y > .7) { y -= bend; dz += bend; }
-    return box(a.x + dx * c + dz * s, y + lift + (y > .7 ? Math.sin(t * 2.4) * .02 : 0), a.z - dx * s + dz * c, sx, sy, sz, hex, r, shape, glow);
+    return box(a.x + dx * c + dz * s, y + lift + (y > .7 ? bob + Math.sin(t * 2.4) * .02 : 0), a.z - dx * s + dz * c, sx, sy, sz, hex, r, shape, glow);
   };
   const shirt = lookNumber(look, 'shirt', second ? 1 : 0), hair = lookNumber(look, 'hair', second ? 1 : 0), pants = lookNumber(look, 'pants', 0);
   const boy = !(look?.gender ?? (second ? 1 : 0));
   const skin = '#fcd5b5';
   const list = [
     tube(a.x, .09, a.z, 1.1 - lift * .4, .02, '#2f9e5b'),
-    part(-.18, .36, step, boy ? .3 : .24, .64, .3, boy ? pants : skin, TUBE), part(.18, .36, -step, boy ? .3 : .24, .64, .3, boy ? pants : skin, TUBE),
-    part(-.18, .08, step + .06, .34, .2, .5, '#ffffff', BALL), part(.18, .08, -step + .06, .34, .2, .5, '#ffffff', BALL),
-    part(-.47, .98 + wave, -step, .22, .7, .24, shirt, BALL), part(.47, .98 + wave, step, .22, .7, .24, shirt, BALL),
-    part(-.49, .66 + wave, -step, .2, .2, .2, skin, BALL), part(.49, .66 + wave, step, .2, .2, .2, skin, BALL),
+    ...[-1, 1].flatMap((k) => { // kaki berlutut: pinggul -> lutut -> telapak, lengan berayun dari bahu
+      const swing = step * -k, up = Math.max(0, Math.cos(phase) * -k) * .2 * stride, leg = boy ? pants : skin, w = boy ? .29 : .24;
+      const limb = [0, 1, 2, 3, 4].map((i) => { const f = i / 4, bend = Math.sin(f * Math.PI) * (.05 + up * .7); return part(k * .18, .68 - f * (.56 - up), swing * f + bend, w - f * .03, .22, w - f * .03, leg, TUBE); });
+      const arm = [0, 1, 2, 3].map((i) => { const f = i / 3; return part(k * (.45 + f * .05), 1.24 - f * .54 + wave, -swing * f * .95 + Math.max(0, -swing) * f * f * .25, .2 - f * .02, i ? .24 : .3, .21 - f * .02, shirt, i ? TUBE : BALL); });
+      if (a.sitting) return arm.concat([part(k * .5, .62 + wave, -swing, .2, .2, .2, skin, BALL)]);
+      return [...limb, part(k * .18, .08 + up, swing + .06, .34, .2, .5, '#ffffff', BALL), ...arm, part(k * .5, .62 + wave + Math.abs(swing) * .12, -swing * 1.05 + Math.max(0, -swing) * .3, .2, .2, .2, skin, BALL)];
+    }),
     part(0, 1.8, 0, boy ? .86 : .9, .84, .84, skin, BALL),
     part(-.17, 1.76, .4, .13, boy ? .14 : .2, .08, '#1f1147', BALL), part(.17, 1.76, .4, .13, boy ? .14 : .2, .08, '#1f1147', BALL),
     part(-.145, 1.795, .445, .045, .05, .03, '#ffffff', BALL, 1), part(.195, 1.795, .445, .045, .05, .03, '#ffffff', BALL, 1),
@@ -166,9 +171,9 @@ export const heart = (x, y, z, s) => [ball(x - s * .28, y + s * .18, z, s * .66,
 
 // Pose duduk: kaki ditekuk ke depan, badan diturunkan ke tinggi dudukan.
 export function sitBoxes(a, look, second, time, seat) {
-  const all = avatarBoxes({ ...a, moving: false, emote: null }, look, second, time);
+  const all = avatarBoxes({ ...a, moving: false, emote: null, stride: 0, sitting: true }, look, second, time);
   const s = Math.sin(a.r), c = Math.cos(a.r), pants = lookNumber(look, 'pants', 0);
   const part = (dx, y, dz, sx, sy, sz, hex) => box(a.x + dx * c + dz * s, y, a.z - dx * s + dz * c, sx, sy, sz, hex, a.r);
-  return [...all.slice(5).map((b) => [b[0], b[1] + seat - .62, ...b.slice(2)]),
+  return [...all.slice(1).map((b) => [b[0], b[1] + seat - .62, ...b.slice(2)]),
     ...[-.2, .2].flatMap((dx) => [part(dx, seat, .34, .3, .24, .72, pants), part(dx, seat - .28, .68, .27, .5, .27, pants), part(dx, seat - .52, .78, .32, .18, .46, '#ffffff')])];
 }
