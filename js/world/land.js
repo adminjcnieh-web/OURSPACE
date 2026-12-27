@@ -1,6 +1,8 @@
 // Daratan luas: rumah di tengah, hutan di selatan yang turun ke pantai, kemah di barat,
 // pasar malam di timur, padang bunga dan Bukit Bintang di utara.
 import { rgb, CUBE, BALL, TUBE, CONE } from './engine.js';
+import { SWING } from './fair.js';
+export { SWING };
 
 export const WHEEL = { x: 48, z: -3, y: 6, r: 5 };
 export const RIDE_TIME = 30;
@@ -9,6 +11,7 @@ export const PLACES = {
   pasar: ['🎡 Pasar malam', 48, .5], bunga: ['🌸 Padang bunga', 0, -38], bintang: ['🌠 Bukit Bintang', -34, -32],
   balap: ['🚙 Gerbang balap (pantai)', 20, 50, Math.PI],
   air: ['🏊 Waterpark', 45, 15.5, 2.36], samsak: ['🥊 Samsak mantan', 6, 1],
+  wahana: ['🎠 Wahana (komidi, cangkir, kora-kora)', 47, -17, 0], lapak: ['🐟 Lapak jual ikan', -14, 50.5, Math.PI], gazebo: ['⛲ Gazebo taman', -12, -42, 0],
 };
 // tinggi tanah: dataran di atas, tangga turun (z 38..47), lalu pantai
 export const HILL = [-34, -36];
@@ -63,11 +66,11 @@ for (let i = 0; i < 90; i++) {
   pine(way + side * (3.2 + rand(i + 99) * 17), z, .9 + rand(i + 7) * .6);
 }
 // pepohonan pembatas di antara tempat-tempat
-const clear = [[0, 0, 17], [-48, 0, 12], [48, -1, 12], [0, -44, 13], [-34, -36, 13], [34, 23, 17], [27, 12, 6]];
+const clear = [[47, -30, 17], [0, 0, 17], [-48, 0, 12], [48, -1, 12], [0, -44, 13], [-34, -36, 13], [34, 23, 17], [27, 12, 6]];
 for (let i = 0; i < 260; i++) {
   const x = -60 + rand(i + 300) * 120, z = -56 + rand(i + 900) * 91;
   const road = (Math.abs(z - 1) < 6 && Math.abs(x) < 46) || (Math.abs(x) < 6) || (z < -18 && z > -40 && x > -34 && x < 3);
-  if (!road && !clear.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r)) pine(x, z, .8 + rand(i) * .7);
+  if (!road && Math.abs(z + 60) > 6.5 && !(x > -19 && x < 29 && z < -33) && !clear.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r)) pine(x, z, .8 + rand(i) * .7);
 }
 // kemah
 [[-44, -10, 1.1], [-49, -11, 1.3], [-55, -7, 1], [-57, -1, 1.4], [-56, 7, 1.1], [-52, 11, 1.3], [-45, 12, 1]].forEach((p) => pine(...p));
@@ -100,6 +103,7 @@ for (const [x, z, color] of [[17, -7, '#f43f5e'], [15, 9, '#0ea5e9'], [27, 9, '#
     ball(x - .6, 1.4, z, .4, .4, .4, '#f9a8d4'), ball(x, 1.4, z, .4, .4, .4, '#fde047'), ball(x + .6, 1.4, z, .4, .4, .4, '#a7f3d0'));
 }
 for (let i = 0; i < 12; i++) still.push(ball(16 + i * 1.05, 3.3 - Math.sin((i / 11) * Math.PI) * .5, -9, .42, .52, .42, ['#f43f5e', '#facc15', '#38bdf8'][i % 3], 1));
+for (const b of still.slice(-12)) b[10] = 1;
 still.push(tube(15.6, 1.7, -9, .14, 3.4, .14, '#475569'), tube(28, 1.7, -9, .14, 3.4, .14, '#475569'));
 for (const k of [-1, 1]) for (let i = 0; i <= 8; i++) still.push(box(WHEEL.x - 25 + k * 2.2 * (1 - i / 8), WHEEL.y * (i / 8), WHEEL.z - .7, .3, .9, .3, '#64748b'));
 for (let i = from; i < still.length; i++) still[i][0] += 25;
@@ -107,6 +111,7 @@ from = still.length;
 // sakura, bunga, dan gerbang hati
 for (const [x, z] of [[-8, -20], [8, -21], [-5, -27], [6, -27], [-11, -25], [11, -16]]) {
   still.push(tube(x, .9, z, .45, 1.8, .45, '#8b5a2b'), ball(x, 2.5, z, 2.6, 2, 2.6, '#f9a8d4'), ball(x + .8, 3, z + .3, 1.6, 1.4, 1.6, '#f472b6'), ball(x - .7, 3.2, z - .2, 1.5, 1.3, 1.5, '#fbcfe8'));
+  for (const b of still.slice(-4)) b[10] = 1;
 }
 for (let i = 0; i < 46; i++) {
   const x = -8.5 + ((i * 5.9) % 17), z = -28 + ((i * 3.7) % 11);
@@ -138,11 +143,6 @@ for (let i = 0; i < 6; i++) still.push(tube(HILL[0], .25 + i * .5, HILL[1], 23 -
     still.push(ball(hx + 8.6 + Math.cos(a) * 1.4, heightAt(hx + 8.6, hz + 2.4) + Math.sin(a) * 2.8, hz + 2.4 + Math.cos(a) * 1.4, .45, .45, .45, '#fde047', 1));
   }
 }
-// ayunan di padang bunga
-export const SWING = [5, -44];
-for (const k of [-1.3, 1.3]) still.push(tube(5 + k, 1.6, -44, .2, 3.2, .2, '#92400e'));
-still.push(box(5, 3.2, -44, 2.9, .2, .25, '#92400e'));
-export const swingSeat = (z, y) => [box(5, y, z, 1.3, .12, .6, '#f472b6'), box(4.4, (y + 3.2) / 2, (z - 44) / 2, .06, 3.2 - y, .06, '#e5e7eb'), box(5.6, (y + 3.2) / 2, (z - 44) / 2, .06, 3.2 - y, .06, '#e5e7eb')];
 
 // ---------- tidur ----------
 export const BED = [-7.6, -6.6];

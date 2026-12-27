@@ -14,11 +14,12 @@ const box = (x, y, z, sx, sy, sz, hex, shape = CUBE, glow = 0, ry = 0) => [x, y,
 const PTS = [];
 const line = (x1, z1, x2, z2) => { const n = Math.ceil(Math.hypot(x2 - x1, z2 - z1) / 1.2); for (let i = 0; i < n; i++) PTS.push([x1 + ((x2 - x1) * i) / n, z1 + ((z2 - z1) * i) / n]); };
 const bend = (cx, cz, from) => { for (let i = 0; i < 18; i++) { const a = from + (i / 18) * (Math.PI / 2); PTS.push([cx + 14 * Math.cos(a), cz + 14 * Math.sin(a)]); } };
-line(20, 59, -54, 59); bend(-54, 45, Math.PI / 2);
-line(-68, 45, -68, -46); bend(-54, -46, Math.PI);
+// sisi selatan lewat jembatan di atas laut, supaya pantainya bebas buat santai
+line(20, 76, -54, 76); bend(-54, 62, Math.PI / 2);
+line(-68, 62, -68, -46); bend(-54, -46, Math.PI);
 line(-54, -60, 54, -60); bend(54, -46, -Math.PI / 2);
-line(68, -46, 68, 45); bend(54, 45, 0);
-line(54, 59, 20, 59);
+line(68, -46, 68, 62); bend(54, 62, 0);
+line(54, 76, 20, 76);
 const N = PTS.length;
 const DIST = PTS.reduce((list, p, i) => (i ? [...list, list[i - 1] + Math.hypot(p[0] - PTS[i - 1][0], p[1] - PTS[i - 1][1])] : [0]), []);
 export const LENGTH = DIST[N - 1] + Math.hypot(PTS[0][0] - PTS[N - 1][0], PTS[0][1] - PTS[N - 1][1]);
@@ -32,7 +33,7 @@ export function at(s, d = 0) {
   return { x: ax + (bx - ax) * k - Math.cos(dir) * d, z: az + (bz - az) * k + Math.sin(dir) * d, dir };
 }
 const along = (x, z) => DIST[PTS.reduce((best, q, i) => (Math.hypot(q[0] - x, q[1] - z) < Math.hypot(PTS[best][0] - x, PTS[best][1] - z) ? i : best), 0)];
-const CAVE = [along(-30, -60), along(30, -60)];
+const CAVE = [along(-68, -6), along(-68, -44)]; // goa di sisi barat, di belakang hutan kemah
 const RAMPS = [along(-68, 5), along(68, 5)];
 const BOOSTS = [[LENGTH * .12, 0], [LENGTH * .46, -2.4], [LENGTH * .64, 2], [LENGTH * .8, 2.4]];
 const ROCKS = [[.08, 2.5], [.17, -2.8], [.23, 1], [.37, -1.5], [.42, 2.8], [.52, 0], [.6, -2.5], [.68, 2.6], [.76, -.5], [.92, -2.6], [.96, 2]].map(([k, d]) => [LENGTH * k, d]);
@@ -42,7 +43,8 @@ const COINS = Array.from({ length: 30 }, (_, i) => [LENGTH * (.05 + i * .031), M
 const still = [];
 const slope = (z) => z > 36 && z < 49;
 for (let i = 0, s = 0; s < LENGTH; i++, s += 1.8) {
-  const p = at(s), y = heightAt(p.x, p.z), thick = slope(p.z) ? 1.2 : .08;
+  const p = at(s), bridge = p.z > 62.5, y = heightAt(p.x, p.z) + (bridge ? .1 : 0), thick = slope(p.z) ? 1.2 : bridge ? .35 : .08;
+  if (bridge && i % 6 === 0) for (const side of [-1, 1]) { const t = at(s, side * HALF); still.push(box(t.x, -4.3, t.z, .5, 1, .5, '#78350f', TUBE)); }
   still.push(box(p.x, y + .08 - thick / 2 + (i % 2) * .008, p.z, HALF * 2 + 1.4, thick, 2.3, i % 2 ? '#b9733a' : '#c48146', CUBE, 0, p.dir));
   if (i % 2) continue;
   for (const side of [-1, 1]) {
@@ -70,6 +72,10 @@ for (let i = 0, s = CAVE[0]; s <= CAVE[1]; i++, s += 2.6) {
 }
 for (const s of CAVE) for (const d of [-7.5, -3.7, 0, 3.7, 7.5]) { const p = at(s, d); still.push(box(p.x, 8.2 - Math.abs(d) * .18, p.z, 5.6, 4, 4, '#57534e', BALL, 0, p.dir)); }
 for (const s of RAMPS) { const p = at(s); for (let k = 0; k < 4; k++) { const q = at(s - 3 + k); still.push(box(q.x, .12 + k * .12, q.z, HALF * 2 - 1, .16 + k * .2, 1, k % 2 ? '#f59e0b' : '#fbbf24', CUBE, .2, p.dir)); } }
+// pos balap di pantai (tempat tombol balap saat jalan kaki)
+for (const x of [18, 22]) still.push(box(x, -2.4, 53.5, .25, 3.2, .25, '#e2e8f0', TUBE));
+still.push(box(20, -.8, 53.5, 4.4, .7, .2, '#ec4899', CUBE, .4));
+for (let k = 0; k < 8; k++) still.push(box(18.25 + k * .5, -.8, 53.62, .5, .35, .05, k % 2 ? '#111827' : '#ffffff', CUBE, .3));
 // garis start/finish dan gerbang
 {
   const p = at(0), y = heightAt(p.x, p.z);

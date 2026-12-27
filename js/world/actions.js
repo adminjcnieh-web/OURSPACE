@@ -1,7 +1,9 @@
 // Alat dan efek saat menanam, menyiram, memanen, dan memancing.
 import { rgb, CUBE, BALL, TUBE, CONE } from './engine.js';
+import { fishBoxes } from './fishing.js';
+import { foodBoxes, RIDE_SECONDS } from './fair.js';
 
-export const ACTION_TIME = { jump: .8, dance: 3, love: 3, plant: 2.4, water: 2.8, harvest: 2.4, fish: 30, catch: 2.6, ride: 30, sit: 900, hug: 4, punch: .4, slide: 3.4 };
+export const ACTION_TIME = { jump: .8, dance: 3, love: 3, plant: 2.4, water: 2.8, harvest: 2.4, fish: 30, catch: 3.6, ride: 30, sit: 900, hug: 4, punch: .4, slide: 3.4, eat: 7, wahana: RIDE_SECONDS };
 
 export function actionBoxes(a, time) {
   const e = a.emote;
@@ -17,7 +19,8 @@ export function actionBoxes(a, time) {
     }
   };
 
-  if (e.k === 'plant') {
+  if (e.k === 'eat') list.push(...foodBoxes(a, e.food, time));
+  else if (e.k === 'plant') {
     const dig = Math.abs(Math.sin(age * 6));
     const hand = world(.25, .75 + dig * .35, .55), tip = world(.15, .2 + dig * .45, .95);
     line(hand, tip, 8, .08, '#92400e'); add(tip, .3, .1, .36, '#94a3b8', CUBE);
@@ -53,10 +56,8 @@ export function actionBoxes(a, time) {
     } else {
       const p = Math.min(1, age / 1.1), head = world(0, 2.75, .2);
       const fish = [water[0] + (head[0] - water[0]) * p, water[1] + (head[1] - water[1]) * p + Math.sin(p * Math.PI) * 1.8, water[2] + (head[2] - water[2]) * p];
-      const flip = Math.sin(t * 16) * .35;
       line(tip, fish, 10, .028, '#f8fafc');
-      add(fish, .75, .42, .3, e.color, BALL, .25); add([fish[0] - .46 * c, fish[1] + flip * .2, fish[2] + .46 * s], .26, .36, .1, e.color, BALL, .25);
-      add([fish[0] + .22 * c + .14 * s, fish[1] + .07, fish[2] - .22 * s + .14 * c], .08, .09, .06, '#1f1147');
+      list.push(...fishBoxes(e.f, e.m || [], fish, a.r + (p >= 1 ? Math.sin(t * 2) * .5 : 0), time));
       if (p >= 1) for (let i = 0; i < 8; i++) add([head[0] + Math.cos(i * .785 + t * 3) * .8, head[1] + Math.sin(i * .785 + t * 3) * .5, head[2]], .1, .1, .1, '#fde047', BALL, 1);
     }
   }

@@ -183,3 +183,29 @@ body:has(.viewer.world) #toasts { z-index: 50; }
 .r-start[hidden] { display: none; }
 .r-count { position: absolute; left: 0; right: 0; top: 32%; text-align: center; font-size: 3rem; font-weight: 900; color: #fff; text-shadow: 0 3px 10px #000; pointer-events: none; }
 .viewer.world.race3d .w-note { top: auto; bottom: 84px; }
+
+/* mancing */
+.w-meter{position:absolute;right:120px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px;border-radius:16px;background:#160f2ecc;color:#fff;pointer-events:none;z-index:3}
+.w-meter .bar{position:relative;width:34px;height:min(46vh,200px);border-radius:18px;background:#ffffff22;overflow:hidden;border:2px solid #fff}
+.w-meter .bar b{position:absolute;left:0;right:0;top:0;height:7%;background:#fde047}
+.w-meter .bar i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(0deg,#ef4444,#facc15,#22c55e);background-size:100% min(46vh,200px);background-position:bottom;opacity:.95}
+.w-catch{position:absolute;left:66%;top:50%;transform:translate(-50%,-50%);width:min(250px,60vw);max-height:92%;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 12px;border-radius:20px;border:3px solid #93c5fd;background:#160f2ef2;color:#fff;text-align:center;z-index:4;animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
+.w-catch .art{width:100%;max-width:170px;animation:wiggle 1s ease-in-out infinite}
+.w-catch .art svg,.dex .art svg{width:100%;display:block}
+.w-catch strong{color:#fde047;font-size:1.15rem}
+.w-catch.langka{border-color:#c084fc;box-shadow:0 0 24px #a855f7}
+.w-catch.legenda{border-color:#fbbf24;box-shadow:0 0 34px #f59e0b}
+.w-catch.mitos{border-color:#f472b6;box-shadow:0 0 50px #ec4899,0 0 100px #a855f7}
+@keyframes pop{from{transform:translate(-50%,-50%) scale(.2);opacity:0}}
+@keyframes wiggle{50%{transform:rotate(-6deg) scale(1.06)}}
+.dex-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.dex{display:flex;flex-direction:column;align-items:center;padding:6px;border-radius:12px;background:#ffffff14;text-align:center}
+
+/* kado dan lapak */
+.w-gift{left:50%;overflow:auto}
+.w-gift .big{font-size:4.2rem;line-height:1.2;animation:wiggle 1s ease-in-out infinite}
+.w-gift p{margin:6px 0;white-space:pre-wrap;word-break:break-word}
+.fish-row{display:flex;align-items:center;gap:10px;text-align:left}
+.fish-row .art{width:54px;flex:none}
+.fish-row .art svg{width:100%;display:block}
+.fish-row span{flex:1}
