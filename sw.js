@@ -1,5 +1,5 @@
 // Service worker: cache kerangka aplikasi + terima push.
-const CACHE = 'ourspace-shell-v11';
+const CACHE = 'ourspace-shell-v13';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {

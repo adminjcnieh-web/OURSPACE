@@ -174,3 +174,12 @@ body:has(.viewer.world) #toasts { z-index: 50; }
 .quiz-options .right { background: #16a34a; color: #fff; }
 .quiz-options .wrong { background: #dc2626; color: #fff; }
 .proof-view { width: 100%; max-height: 50vh; background: #000; border-radius: 14px; }
+
+/* balap buggy + pintu masuk renang */
+.r-pad { position: absolute; bottom: 18px; width: 92px; height: 92px; border-radius: 50%; background: #0008; color: #fff; font-size: 2.2rem; border: 2px solid #fff6; touch-action: none; }
+.r-pad.left { left: 18px; } .r-pad.right { right: 18px; }
+.r-pad:active { background: #ec4899cc; }
+.r-start { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); white-space: nowrap; }
+.r-start[hidden] { display: none; }
+.r-count { position: absolute; left: 0; right: 0; top: 32%; text-align: center; font-size: 3rem; font-weight: 900; color: #fff; text-shadow: 0 3px 10px #000; pointer-events: none; }
+.viewer.world.race3d .w-note { top: auto; bottom: 84px; }

@@ -93,3 +93,40 @@ export function bagBoxes(hitAt, time) {
   if (age < .35) for (let i = 0; i < 9; i++) list.push(ball(x + Math.cos(i * .7) * age * 4, 1.6 + Math.sin(i * .7) * age * 4, z + .7, .22, .22, .22, '#fde047', 1));
   return list;
 }
+
+// Renang: badan tengkurap, tangan gaya bebas, kaki mengecipak. Diam = mengapung tegak.
+export function swimmerBoxes(a, shirt, hair, boy, time) {
+  const t = time / 1000, s = Math.sin(a.r), c = Math.cos(a.r), list = [], skin = '#fcd5b5';
+  const put = (x, y, z, sx, sy, sz, hex, shape = BALL, glow = 0) => list.push([a.x + x * c + z * s, y, a.z - x * s + z * c, sx, sy, sz, rgb(hex), a.r, shape, glow]);
+  const head = (y, z) => {
+    put(0, y, z, .7, .66, .68, skin);
+    put(0, y + .17, z - .08, .76, .46, .74, hair);
+    if (!boy) put(0, y + .02, z - .34, .66, .6, .36, hair);
+    for (const k of [-.15, .15]) put(k, y + .02, z + .32, .1, .12, .08, '#1f1147');
+  };
+  const arm = (from, to) => { for (let i = 0; i <= 4; i++) { const k = i / 4; put(from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k, from[2] + (to[2] - from[2]) * k, i === 4 ? .26 : .22, .2, .26, skin); } };
+  if (!a.moving) { // mengapung
+    const bob = Math.sin(t * 2.6) * .07;
+    head(.78 + bob, 0);
+    put(0, .24 + bob, 0, .76, .5, .5, shirt, CUBE);
+    for (const k of [-1, 1]) arm([k * .42, .34 + bob, 0], [k * (.95 + Math.sin(t * 3) * .12), .16, .35 + Math.cos(t * 3 + k) * .2]);
+    for (let i = 0; i < 14; i++) { const p = (t * .5 + i / 14) % 1, r = .6 + p * .9; put(Math.cos(i * .449) * r, .15, Math.sin(i * .449) * r, .16 * (1 - p), .03, .16 * (1 - p), '#ffffff', BALL, .9); }
+    return list;
+  }
+  const roll = Math.sin(t * 6);
+  put(0, .2, .05, .7, .3, 1.05, shirt, CUBE);
+  put(0, .2, -.6, .6, .28, .4, '#1d4ed8', CUBE);
+  head(.34 + Math.abs(roll) * .05, .82);
+  for (const k of [-1, 1]) {
+    const w = t * 6 + (k > 0 ? Math.PI : 0);
+    // setengah putaran di atas air (ayun ke depan), setengah di dalam (mengayuh ke belakang)
+    const hand = [k * (.55 + Math.max(0, Math.sin(w)) * .2), .18 + Math.sin(w) * .72, .45 - Math.cos(w) * .85];
+    arm([k * .42, .26, .42], hand);
+    if (Math.sin(w) < .25 && Math.cos(w) < -.6) for (let i = 0; i < 5; i++) put(hand[0] + Math.sin(i * 2) * .22, .2 + (i % 3) * .16, hand[2] + Math.cos(i * 2) * .18, .13, .16, .13, '#e0f2fe', BALL, .9);
+    const kick = Math.sin(t * 14 + (k > 0 ? Math.PI : 0));
+    for (let i = 0; i < 3; i++) put(k * .2, .17 + kick * .08 * i, -.9 - i * .26, .22, .2, .32, skin);
+    put(k * .2, .3 + Math.max(0, kick) * .4, -1.75, .2 * Math.max(0, kick), .26 * Math.max(0, kick), .2, '#e0f2fe', BALL, .9);
+  }
+  for (let i = 0; i < 8; i++) { const p = (t * 1.6 + i / 8) % 1; put((i % 2 ? 1 : -1) * (.3 + p * .9), .15, -.6 - p * 2.4, .3 * (1 - p), .03, .18, '#ffffff', BALL, .9); }
+  return list;
+}

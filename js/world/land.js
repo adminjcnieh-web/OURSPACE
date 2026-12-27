@@ -7,6 +7,7 @@ export const RIDE_TIME = 30;
 export const PLACES = {
   rumah: ['🏡 Rumah & kebun', 0, 2], pantai: ['🏖️ Pantai', 0, 51], hutan: ['🏕️ Hutan kemah', -44, 2],
   pasar: ['🎡 Pasar malam', 48, .5], bunga: ['🌸 Padang bunga', 0, -38], bintang: ['🌠 Bukit Bintang', -34, -32],
+  balap: ['🚙 Gerbang balap (pantai)', 20, 50, Math.PI],
   air: ['🏊 Waterpark', 45, 15.5, 2.36], samsak: ['🥊 Samsak mantan', 6, 1],
 };
 // tinggi tanah: dataran di atas, tangga turun (z 38..47), lalu pantai
@@ -29,6 +30,7 @@ const cone = (x, y, z, sx, sy, hex, glow = 0) => box(x, y, z, sx, sy, sx, hex, C
 
 // ---------- benda diam (dibuat sekali saja) ----------
 const still = [
+  box(0, -5.2, 0, 460, 1, 460, '#1e90c8'), // laut di sekeliling pulau
   box(0, -2.5, -13.5, 150, 5, 103, '#4ade80'), // dataran (z -65..38)
   box(0, -2.6, 38.05, 150, 4.8, .1, '#8b5a2b'),
   box(0, -4.55, 50, 170, 1.1, 26, '#fde7b0'), // pasir (z 37..63)
@@ -78,11 +80,13 @@ still.push(cone(-49, 1.2, 1, 3.2, 2.4, '#f97316'), box(-48, .5, 1, .5, 1, .9, '#
 // pantai (semua di tinggi -4)
 const low = still.length;
 const palm = (x, z) => {
+  const first = still.length;
   for (let i = 0; i < 6; i++) still.push(tube(x + i * i * .03, .3 + i * .55, z, .42 - i * .03, .6, .42 - i * .03, '#a16207'));
   for (let i = 0; i < 6; i++) { const a = i * 1.047; still.push(ball(x + .9 + Math.cos(a) * 1.1, 3.4, z + Math.sin(a) * 1.1, 2.2, .24, .75, '#22c55e')); still[still.length - 1][7] = -a; }
   still.push(ball(x + .75, 3.2, z + .2, .4, .45, .4, '#78350f'), ball(x + 1.1, 3.2, z - .2, .4, .45, .4, '#78350f'));
+  for (const b of still.slice(first)) b[10] = 1;
 };
-[[-10, 49], [-16, 55], [11, 48], [15, 56], [-25, 50], [25, 52], [-34, 57], [34, 48]].forEach((p) => palm(...p));
+[[-10, 49], [-16, 49], [11, 48], [15, 49.5], [-25, 50], [25, 52], [-34, 50], [34, 48]].forEach((p) => palm(...p));
 for (const [x, z, color] of [[-4.5, 53, '#f43f5e'], [4.5, 54, '#8b5cf6']]) { // payung & handuk
   still.push(tube(x, 1.1, z, .1, 2.2, .1, '#e5e7eb'), cone(x, 2.35, z, 3, .8, color), box(x + 1.2, .06, z + .4, .9, .05, 1.8, color), box(x + 1.2, .09, z - .2, .8, .05, .4, '#ffffff'));
 }

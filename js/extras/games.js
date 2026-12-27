@@ -1,6 +1,7 @@
 // Mini games real-time (menu pilihan).
 import { quizGame } from './quiz.js';
-import { raceGame, punchGame } from './arcade.js';
+import { punchGame } from './arcade.js';
+import { raceCard } from '../world/race.js';
 import { boardGame } from './board.js';
 import { worldCard } from '../world/world.js';
 import { snakes, memoryGame, fourRow, truthDare } from './more.js';
@@ -69,7 +70,7 @@ function rps() {
   return box;
 }
 
-const GAMES = [['🏡 Dunia 3D', worldCard], ['🧩 Tebak-tebakan', quizGame], ['🏎️ Balap', raceGame], ['🥊 Samsak', punchGame], ['🎲 Keliling Kota', boardGame], ['🐍 Ular Tangga', snakes], ['🃏 Cocok Kartu', memoryGame], ['🔴 Empat Sebaris', fourRow],
+const GAMES = [['💞 Pulau Cinta', worldCard], ['🧩 Tebak-tebakan', quizGame], ['🏁 Balap 3D', raceCard], ['🥊 Samsak', punchGame], ['🎲 Keliling Kota', boardGame], ['🐍 Ular Tangga', snakes], ['🃏 Cocok Kartu', memoryGame], ['🔴 Empat Sebaris', fourRow],
   ['💌 Jujur/Tantangan', truthDare], ['❌ Tic-Tac-Toe', ticTacToe], ['✊ Suit', rps]];
 
 export function gamesView() {

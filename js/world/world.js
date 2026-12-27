@@ -8,17 +8,19 @@ import { houseBoxes, blocked, inside, HOUSE } from './house.js';
 import { actionBoxes } from './actions.js';
 import { createEngine } from './engine.js';
 import { heightAt, clampLand, PLACES, RIDE_TIME, landBoxes, blockedLand, nearSea, seaTarget, ridePos, gondola, heartSpots, blocksView, farBoxes, WHEEL, HILL, SWING, swingSeat, BED, sleepBoxes } from './land.js';
-import { inPool, SLIDE, BAG, SINK, parkBoxes, swimBoxes, slidePos, splash, bagBoxes } from './fun.js';
+import { inPool, SLIDE, BAG, POOL, parkBoxes, swimmerBoxes, slidePos, splash, bagBoxes } from './fun.js';
 import { sendPush } from '../notifications/notifications.js';
+import { openRace, trackBoxes } from './race.js';
 import { createSky } from './stargaze.js';
 import { startTalk } from './talk.js';
 import { worldBoxes, avatarBoxes, sitBoxes, lookNumber, heart, LIGHTS, phaseOf, FOUNTAIN, SPOTS, POND, FURNITURE, LOOKS } from './scene.js';
 
 const FISH = [['🐟 Ikan kecil', 5, 45], ['🐠 Ikan badut', 10, 25], ['🐡 Ikan buntal', 15, 15], ['🦐 Udang', 8, 8], ['🐙 Gurita', 30, 5], ['🦈 Hiu mini', 60, 2], ['👢 Sepatu bekas', 1, 6]];
+const GATE = [20, 52]; // gerbang balap di pantai
 const FLOWERS = ['🌷 Tulip', '🌻 Matahari', '💐 Lavender', '🌹 Mawar', '🌸 Sakura', '🤍 Melati', '🪻 Anggrek'];
 const fresh = () => ({ coins: 30, furn: {}, plots: {}, bag: {}, look: {} });
 
-export function openWorld() {
+export function openWorld(place) {
   const me = S.user.uid, partner = S.partnerId, second = S.room.memberIds[1] === me;
   const canvas = h('canvas'), stick = h('div.w-stick', {}, h('i')), actions = h('div.w-actions'), coins = h('b.w-coins');
   const tags = [h('span.w-tag'), h('span.w-tag')], bagTag = h('span.w-tag', {}, 'MANTAN'), note = h('div.w-note');
@@ -43,8 +45,10 @@ export function openWorld() {
   const self = { x: second ? 1 : -1, z: 2, r: Math.PI, moving: false };
   const other = { x: second ? -1 : 1, z: 2, r: Math.PI, moving: false, tx: null, seen: 0 };
   const move = { x: 0, y: 0 };
+  if (typeof place === 'string') { self.x = PLACES[place][1]; self.z = PLACES[place][2]; }
   const buddy = { x: self.x + 1, z: 3, r: Math.PI, moving: false };
   let phase = '', door = 0, claiming = -1, hitAt = -1e9, hits = 0, talk = null, pitch = 0, moveYaw = 0;
+  if (typeof place === 'string') yaw = moveYaw = PLACES[place][3] ?? 0;
   const asleep = (id) => (state.sleep?.[id]?.until > Date.now() ? state.sleep[id] : null);
   const today = () => new Date().toLocaleDateString('sv');
   const found = () => (state.found?.day === today() ? state.found.ids : {});
@@ -130,13 +134,13 @@ export function openWorld() {
   }
   function travel() {
     if (asleep(me)) return toast('Sstt… kamu lagi tidur 😴');
-    const m = modal('🗺️ Mau ke mana?', h('div.menu', {}, Object.values(PLACES).map(([text, x, z, view]) => h('button', {
+    const m = modal('🗺️ Pulau Cinta: mau ke mana?', h('div.menu', {}, Object.values(PLACES).map(([text, x, z, view]) => h('button', {
       onclick: () => {
         clearTimeout(fishing?.timer); fishing = null; self.emote = null; note.textContent = '';
         self.x = x + (second ? 1 : -1); self.z = z; yaw = moveYaw = view ?? (z > 40 ? Math.PI : 0); pitch = 0; buddy.x = self.x - 1.8; buddy.z = z - .6; sentAt = 0; sent = '';
         m.close();
       },
-    }, text))));
+    }, text)), h('button', { onclick: () => { m.close(); race(); } }, '🏁 Balap buggy 3D')));
   }
   // ambil hati tersembunyi (sekali per hati per hari, dibagi berdua)
   function claim(i) {
@@ -176,6 +180,22 @@ export function openWorld() {
     animate('slide');
     self.x = SLIDE.ladder[0]; self.z = SLIDE.ladder[1]; yaw = moveYaw = 2.2; pitch = 0;
   }
+  // ---------- kolam ----------
+  const poolEdge = () => Math.hypot(Math.max(POOL.x1 - self.x, 0, self.x - POOL.x2), Math.max(POOL.z1 - self.z, 0, self.z - POOL.z2));
+  function dive() {
+    const x = Math.max(POOL.x1 + 1, Math.min(POOL.x2 - 1, self.x)), z = Math.max(POOL.z1 + 1, Math.min(POOL.z2 - 1, self.z));
+    self.r = Math.atan2(x - self.x, z - self.z); self.x = x; self.z = z; self.emote = null; sentAt = 0; sent = '';
+    navigator.vibrate?.(80);
+    note.textContent = '🏊 Byur! Gerakkan bulatan untuk berenang';
+    setTimeout(() => { if (note.textContent.startsWith('🏊')) note.textContent = ''; }, 3500);
+  }
+  function climb() { // keluar di tepi terdekat
+    const sides = [[self.x - POOL.x1, POOL.x1 - 1, self.z], [POOL.x2 - self.x, POOL.x2 + 1, self.z], [self.z - POOL.z1, self.x, POOL.z1 - 1], [POOL.z2 - self.z, self.x, POOL.z2 + 1]];
+    const [, x, z] = sides.sort((a, b) => a[0] - b[0])[0];
+    self.x = x; self.z = z; sentAt = 0; sent = '';
+  }
+  function race() { close(); openRace(() => openWorld('balap')); }
+
   // ---------- tidur ----------
   const clock = (ms) => new Date(ms).toLocaleTimeString('id', { hour: '2-digit', minute: '2-digit' });
   async function sleep() {
@@ -212,7 +232,10 @@ export function openWorld() {
     if (asleep(me)) return [];
     if (sliding() >= 0) return [];
     if (near(BAG, 2.6)) return [['🥊 Pukul mantan', punch]];
-    if (near(SLIDE.ladder, 3)) return [['🛝 Meluncur!', slide]];
+    if (inPool(self.x, self.z)) return [['🪜 Naik dari kolam', climb]];
+    if (near(SLIDE.ladder, 3)) return [['🛝 Meluncur!', slide], ...(poolEdge() < 2.4 ? [['🏊 Renang', dive]] : [])];
+    if (poolEdge() < 2.4) return [['🏊 Renang', dive]];
+    if (near(GATE, 3)) return [['🏁 Balap buggy', race]];
     if (self.emote?.k === 'sit') return [...(self.emote.gaze ? [['✍️ Tulis harapan', () => sky.write()]] : []), ['🧍 Berdiri', stand]];
     if (near(HILL, 9)) return [['🔭 Duduk lihat bintang', gaze]];
     const dist = ([x, z]) => Math.hypot(self.x - x, self.z - z);
@@ -342,7 +365,7 @@ export function openWorld() {
       let x = self.x + vx * (inPool(self.x, self.z) ? 3.6 : 6.2) * dt, z = self.z + vz * (inPool(self.x, self.z) ? 3.6 : 6.2) * dt;
       [x, z] = clampLand(x, z);
       const wet = (a, b) => Math.abs(a - POND.x) < POND.w / 2 && Math.abs(b - POND.z) < POND.d / 2;
-      const wall = (a, b) => blocked(a, b) || blockedLand(a, b) || Math.hypot(a - FOUNTAIN[0], b - FOUNTAIN[1]) < 1.5;
+      const wall = (a, b) => blocked(a, b) || blockedLand(a, b) || inPool(a, b) !== inPool(self.x, self.z) || Math.hypot(a - FOUNTAIN[0], b - FOUNTAIN[1]) < 1.5;
       if (!wet(x, self.z) && !wall(x, self.z)) self.x = x;
       if (!wet(self.x, z) && !wall(self.x, z)) self.z = z;
       self.r = Math.atan2(vx, vz);
@@ -391,7 +414,7 @@ export function openWorld() {
     door += ((atDoor ? 1 : 0) - door) * Math.min(1, dt * 6);
     // hanya gambar yang dekat pemain supaya tetap ringan (benda besar selalu digambar)
     const night = phase === 'malam';
-    let boxes = [...worldBoxes(state, now, night, focus), ...landBoxes(now, night), ...houseBoxes(hidden, eye, door, night), ...parkBoxes(now), ...bagBoxes(hitAt, now)]
+    let boxes = [...worldBoxes(state, now, night, focus), ...landBoxes(now, night), ...houseBoxes(hidden, eye, door, night), ...parkBoxes(now), ...trackBoxes(), ...bagBoxes(hitAt, now)]
       .filter((b) => b[1] > 7 || b[3] > 8 || b[5] > 8 || Math.hypot(b[0] - focus.x, b[2] - focus.z) < 36)
       .filter((b) => !blocksView(b, eye, focus)).concat(farBoxes(focus, night));
     const at_ = (list, x, z) => { const y = heightAt(x, z); return y ? list.map((b) => [b[0], b[1] + y, ...b.slice(2)]) : list; };
@@ -405,8 +428,7 @@ export function openWorld() {
         }
       }
       if (inPool(a.x, a.z) && riding(a) < 0 && a.emote?.k !== 'sit') { // berenang
-        const bob = Math.sin(now / 260 + (isSecond ? 2 : 0)) * .07;
-        return boxes.push(...avatarBoxes({ ...a, moving: false }, look, isSecond, now).slice(1).map((b) => [b[0], b[1] - SINK + bob, ...b.slice(2)]), ...swimBoxes(a, a.moving, now));
+        return boxes.push(...swimmerBoxes(a, lookNumber(look, 'shirt', Number(isSecond)), lookNumber(look, 'hair', Number(isSecond)), !(look?.gender ?? (isSecond ? 1 : 0)), now));
       }
       if (a.emote?.k === 'sit') {
         const e = a.emote, sway = e.swing ? Math.sin(now / 450) : 0;
@@ -485,11 +507,11 @@ export function openWorld() {
   }
   // pertama kali masuk: pilih karakter dulu
   getDoc(stateRef).then((s) => { if (!closed && s.data()?.look?.[me]?.gender === undefined) run(wardrobe); });
-  note.textContent = new Date().getHours() >= 18 || new Date().getHours() < 5 ? '🌠 Mau lihat bintang? Tekan 🗺️ lalu Bukit Bintang' : 'Geser bulatan untuk jalan. Geser layar untuk memutar kamera.';
-  setTimeout(() => { if (/^(Geser|🌠)/.test(note.textContent)) note.textContent = ''; }, 6000);
+  note.textContent = new Date().getHours() >= 18 || new Date().getHours() < 5 ? '💞 Pulau Cinta. Mau lihat bintang? 🗺️ lalu Bukit Bintang' : '💞 Selamat datang di Pulau Cinta';
+  setTimeout(() => { if (/^💞/.test(note.textContent)) note.textContent = ''; }, 6000);
   raf = requestAnimationFrame(frame);
 }
 
-export const worldCard = () => h('div.card', {}, h('h4', {}, '🏡 Dunia Kita (3D)'),
-  h('p.muted', {}, 'Pulau luas: pantai, hutan kemah, bianglala, padang bunga, cari 10 hati, waterpark, samsak, peluk, lihat bintang jatuh, tidur berdua, hias rumah, berkebun, dan mancing. Pasanganmu muncul kalau dia juga sedang masuk.'),
-  h('button.primary', { onclick: openWorld }, 'Masuk dunia'));
+export const worldCard = () => h('div.card', {}, h('h4', {}, '💞 Pulau Cinta (3D)'),
+  h('p.muted', {}, 'Pulau kalian berdua: balap buggy, pantai, hutan kemah, bianglala, padang bunga, cari 10 hati, waterpark, samsak, peluk, lihat bintang jatuh, tidur berdua, hias rumah, berkebun, dan mancing. Pasanganmu muncul kalau dia juga sedang masuk.'),
+  h('button.primary', { onclick: () => openWorld() }, 'Masuk Pulau Cinta'));
