@@ -5,6 +5,7 @@ import { S, nameOf } from '../core/state.js';
 import { sendPush } from '../notifications/notifications.js';
 import { FISH, fishSVG, fishTitle } from './fishing.js';
 import { FOODS } from './fair.js';
+import { sfx } from './sound.js';
 
 // [ikon, nama, harga koin]
 export const GIFTS = { mawar: ['🌹', 'Setangkai mawar', 10], buket: ['💐', 'Buket bunga', 30], coklat: ['🍫', 'Coklat', 15], boneka: ['🧸', 'Boneka beruang', 60], balon: ['🎈', 'Balon hati', 20], cincin: ['💍', 'Cincin', 500], surat: ['💌', 'Surat cinta', 0] };
@@ -25,7 +26,7 @@ export function createGifts({ root, change, getState, love }) {
       return `${gift.icon} ${gift.name} terkirim ke ${nameOf(partner)} 💕`;
     });
     if (!done) return;
-    love();
+    love(); sfx('peluk');
     sendPush('message', `${gift.icon} ngasih kamu ${gift.name}. Buka di Pulau Cinta!`);
   }
   const pay = (cost) => (s) => {
@@ -77,6 +78,7 @@ export function createGifts({ root, change, getState, love }) {
         await change((s) => { s.gifts = (s.gifts || []).map((g) => (g.at === gift.at && g.to === me ? { ...g, seen: true } : g)); return ''; });
       }) }, 'Terima 💕'));
     root.append(card);
+    sfx('hadiah');
     navigator.vibrate?.([100, 80, 100, 80, 250]);
   }
 
@@ -94,7 +96,7 @@ export function createGifts({ root, change, getState, love }) {
         let got = 0;
         for (const item of items) if (take(s, item)) got += item.p;
         if (!got) return false;
-        s.coins += got;
+        s.coins += got; sfx('koin');
         return `Laku! +${got} 🪙`;
       });
       paint();
@@ -109,7 +111,7 @@ export function createGifts({ root, change, getState, love }) {
         m.close();
         let ok = false;
         await change((s) => { ok = pay(cost)(s); return ok && `${icon} Nyam! ${name}`; });
-        if (ok) eat(id);
+        if (ok) { eat(id); sfx('makan'); }
       }) }, `${icon} ${name} — ${cost} 🪙`),
       h('button.ghost', { onclick: () => run(() => { m.close(); return send({ kind: 'jajan', icon, name }, pay(cost)); }) }, `${icon} Traktir ${nameOf(partner)}`),
     ])));

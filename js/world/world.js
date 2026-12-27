@@ -13,9 +13,11 @@ import { sendPush } from '../notifications/notifications.js';
 import { openRace, startPost } from './race.js';
 import { RIDES, RIDE_SECONDS, STALL, TABLES, GAZEBO, fairBoxes, fairBlocked, funPos, swingPos, inGarden, foodBoxes } from './fair.js';
 import { createGifts } from './gifts.js';
-import { PEAK, around, mountainScenery, mountainBoxes } from './mountain.js';
+import { PEAK, DECK, around, mountainScenery, mountainBoxes } from './mountain.js';
 import { createWorldChat } from './worldchat.js';
 import { season, rollFish, powerName, fishTitle, fishSVG, FISH, MUTS } from './fishing.js';
+import { openMap } from './map.js';
+import { sfx, ambience, soundStart, soundStop, soundOn, toggleSound } from './sound.js';
 import { createSky } from './stargaze.js';
 import { startTalk } from './talk.js';
 import { worldBoxes, avatarBoxes, sitBoxes, lookNumber, heart, LIGHTS, phaseOf, FOUNTAIN, SPOTS, POND, FURNITURE, LOOKS } from './scene.js';
@@ -30,11 +32,11 @@ export function openWorld(place) {
   const talkBox = createWorldChat();
   const tags = [h('span.w-tag'), h('span.w-tag')], bagTag = h('span.w-tag', {}, 'MANTAN'), note = h('div.w-note');
   const emotes = h('div.w-emotes', {}, [['hug', '🤗'], ['jump', '⤴️'], ['dance', '💃'], ['love', '💗'], ['gift', '💝']].map(([k, icon]) => h('button', {
-    'aria-label': k, onclick: () => { if (k === 'gift') return gifts.menu(); if (asleep(me) || self.emote?.k === 'sit' || self.emote?.k === 'wahana' || sliding() >= 0) return; if (k === 'hug') return hug(); self.emote = { k, at: Date.now() }; sentAt = 0; sent = ''; navigator.vibrate?.(30); },
+    'aria-label': k, onclick: () => { if (k === 'gift') return gifts.menu(); if (asleep(me) || self.emote?.k === 'sit' || self.emote?.k === 'wahana' || sliding() >= 0) return; if (k === 'jump') sfx('lompat'); if (k === 'hug') return hug(); self.emote = { k, at: Date.now() }; sentAt = 0; sent = ''; navigator.vibrate?.(30); },
   }, icon)));
   const root = h('div.viewer.world', {}, canvas, ...tags, bagTag, stick, actions, note, emotes,
     h('div.w-top', {}, h('button.icon', { 'aria-label': 'Tutup', onclick: close }, '✕'), coins,
-      h('button.icon', { 'aria-label': 'Peta', onclick: travel }, '🗺️'), h('button.icon', { onclick: () => run(wardrobe) }, '👕'), talkBox.button, h('button.icon', { onclick: bag }, '🎒'), h('button.icon', { 'aria-label': 'Pet', onclick: () => run(togglePet) }, '🐾')));
+      h('button.icon', { 'aria-label': 'Peta', onclick: travel }, '🗺️'), h('button.icon', { onclick: () => run(wardrobe) }, '👕'), talkBox.button, h('button.icon', { 'aria-label': 'Suara', onclick: (e) => { e.currentTarget.textContent = toggleSound() ? '🔊' : '🔇'; } }, soundOn() ? '🔊' : '🔇'), h('button.icon', { onclick: bag }, '🎒'), h('button.icon', { 'aria-label': 'Pet', onclick: () => run(togglePet) }, '🐾')));
   document.body.append(root);
   // layar penuh + mendatar (halaman utuh yang dibuat penuh, supaya popup tetap kelihatan)
   Promise.resolve(document.documentElement.requestFullscreen?.()).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
@@ -93,10 +95,18 @@ export function openWorld(place) {
   ];
   label();
 
+  soundStart();
+  root.addEventListener('pointerdown', soundStart);
+  root.addEventListener('click', (e) => { if (e.target.closest?.('button')) sfx('klik'); });
+  let stepped = 0, heard = 0;
   const sky = createSky(root);
   const stepping = (a, speed, dt) => {
     a.stride = (a.stride || 0) + (Math.min(1, speed) - (a.stride || 0)) * Math.min(1, dt * 10);
     a.phase = ((a.phase || 0) + dt * 10.5 * Math.min(1, speed)) % (Math.PI * 2);
+    if (a === self && speed > .4 && !inPool(a.x, a.z)) { // bunyi tiap telapak menyentuh tanah
+      const beat = Math.floor((a.phase + Math.PI / 2) / Math.PI);
+      if (beat !== stepped) { stepped = beat; sfx(a.x > 7.5 && a.x < 10.5 && a.z > 56 ? 'kayu' : 'langkah'); }
+    }
   };
   root.append(talkBox.panel);
   gifts = createGifts({ root, change, getState: () => state, love: () => animate('love') });
@@ -147,9 +157,23 @@ export function openWorld(place) {
     lookX = e.clientX; lookY = e.clientY;
   };
   canvas.onpointerup = canvas.onpointercancel = () => { lookId = null; };
+  // laptop: WASD / panah jalan, Spasi lompat, E tombol aksi, M peta, C chat
   const keys = {};
-  const key = (e) => { keys[e.key] = e.type === 'keydown'; };
-  addEventListener('keydown', key); addEventListener('keyup', key);
+  const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
+  const key = (e) => {
+    const down = e.type === 'keydown';
+    if (down && (typing() || e.ctrlKey || e.metaKey || e.altKey)) return;
+    if (/^(Key[WASD]|Arrow)/.test(e.code)) { keys[e.code] = down; if (down) e.preventDefault(); return; }
+    if (!down || e.repeat) return;
+    if (e.code === 'Space') { e.preventDefault(); emotes.children[1].click(); }
+    else if (e.code === 'KeyE') actions.querySelector('button')?.click();
+    else if (e.code === 'KeyM') { if (root.querySelector('.w-map')) closeMap(); else travel(); }
+    else if (e.code === 'Escape') { closeMap?.(); talkBox.toggle(false); }
+    else if (e.code === 'KeyC') { e.preventDefault(); talkBox.toggle(true); lift(); talkBox.panel.querySelector('input').focus(); }
+  };
+  const lift = () => { for (const k in keys) keys[k] = false; };
+  addEventListener('keydown', key); addEventListener('keyup', key); addEventListener('blur', lift);
+  if (matchMedia('(pointer:fine)').matches) setTimeout(() => toast('⌨️ WASD jalan · Spasi lompat · E aksi · M peta · C chat'), 900);
 
   // ---------- kegiatan ----------
   const near = ([x, z], d = 1.5) => Math.hypot(self.x - x, self.z - z) < d;
@@ -170,15 +194,20 @@ export function openWorld(place) {
     note.textContent = '🎡 Geser layar untuk melihat sekeliling';
     setTimeout(() => { if (note.textContent.startsWith('🎡')) note.textContent = ''; }, 4000);
   }
+  let closeMap = null;
+  function jumpTo([, x, z, view, tilt]) {
+    endFish(); self.emote = null; note.textContent = '';
+    self.x = x + (second ? 1 : -1); self.z = z; self.vx = self.vz = 0; yaw = moveYaw = view ?? (z > 40 ? Math.PI : 0); pitch = tilt ?? 0; buddy.x = self.x - 1.8; buddy.z = z - .6; sentAt = 0; sent = '';
+    sfx('naik');
+  }
   function travel() {
     if (asleep(me)) return toast('Sstt… kamu lagi tidur 😴');
-    const m = modal('🗺️ Pulau Cinta: mau ke mana?', h('div.menu', {}, Object.values(PLACES).map(([text, x, z, view, tilt]) => h('button', {
-      onclick: () => {
-        endFish(); self.emote = null; note.textContent = '';
-        self.x = x + (second ? 1 : -1); self.z = z; yaw = moveYaw = view ?? (z > 40 ? Math.PI : 0); pitch = tilt ?? 0; buddy.x = self.x - 1.8; buddy.z = z - .6; sentAt = 0; sent = '';
-        m.close();
-      },
-    }, text)), h('button', { onclick: () => { m.close(); race(); } }, '🏁 Balap buggy 3D')));
+    closeMap?.();
+    closeMap = openMap(root, PLACES, {
+      you: () => self,
+      partner: () => (other.seen ? { x: other.tx ?? other.x, z: other.tz ?? other.z, live: Date.now() - other.seen < 45000 } : null),
+      partnerName: nameOf(partner), go: jumpTo, race,
+    });
   }
   // ambil hati tersembunyi (sekali per hati per hari, dibagi berdua)
   function claim(i) {
@@ -204,18 +233,18 @@ export function openWorld(place) {
     // hampiri lalu peluk
     const dx = self.x - other.x, dz = self.z - other.z, d = Math.hypot(dx, dz) || 1;
     self.x = other.x + (dx / d) * .62; self.z = other.z + (dz / d) * .62; self.r = Math.atan2(-dx, -dz);
-    animate('hug');
+    animate('hug'); sfx('peluk');
     navigator.vibrate?.(120);
   }
   function punch() {
     face(BAG);
     animate('punch');
-    hitAt = performance.now(); hits++;
+    hitAt = performance.now(); hits++; sfx('tabrak');
     navigator.vibrate?.(40);
     note.textContent = `${['BUGH!', 'DUAR!', 'PLAK!', 'JEDER!'][hits % 4]} 🥊 ${hits} pukulan`;
   }
   function slide() {
-    animate('slide');
+    animate('slide'); sfx('lompat');
     self.x = SLIDE.ladder[0]; self.z = SLIDE.ladder[1]; yaw = moveYaw = 2.2; pitch = 0;
   }
   // ---------- kolam ----------
@@ -224,7 +253,7 @@ export function openWorld(place) {
     const x = Math.max(POOL.x1 + 1, Math.min(POOL.x2 - 1, self.x)), z = Math.max(POOL.z1 + 1, Math.min(POOL.z2 - 1, self.z));
     self.r = Math.atan2(x - self.x, z - self.z); self.x = x; self.z = z; self.emote = null; sentAt = 0; sent = '';
     navigator.vibrate?.(80);
-    note.textContent = '🏊 Byur! Gerakkan bulatan untuk berenang';
+    sfx('cebur'); note.textContent = '🏊 Byur! Gerakkan bulatan untuk berenang';
     setTimeout(() => { if (note.textContent.startsWith('🏊')) note.textContent = ''; }, 3500);
   }
   function climb() { // keluar di tepi terdekat
@@ -263,6 +292,7 @@ export function openWorld(place) {
     [[-4.6, -4.8], '🍰 Makan kue', -4.6, -4.75, Math.PI, .6, { food: true }, 'table'],
     ...[-1, 1].map((k) => [[PEAK[0] - .6, PEAK[1] + k * 2.4], '🔥 Duduk & ngobrol', PEAK[0] - .6, PEAK[1] + k * 2.4, k < 0 ? 0 : Math.PI, .65, { fire: true }]),
     [[PEAK[0], PEAK[1] - 8], '🛏️ Santai di tempat tidur gantung', PEAK[0] + (second ? .8 : -.8), PEAK[1] - 8.6, 0, .75, {}],
+    [[DECK[0], DECK[1] + .6], '💦 Duduk lihat air terjun', DECK[0] + (second ? .8 : -.8), DECK[1] + .8, Math.PI, .62, {}],
     [around(10.4, 5.75), '🌄 Duduk lihat pemandangan', ...around(10.6, 5.75 + (second ? .09 : -.09)), Math.PI / 2 - 5.75, .55, {}],
     [[-3.3, 53.4], '🏖️ Duduk santai', -3.3, 53.4, 0, .2], [[5.7, 54.4], '🏖️ Duduk santai', 5.7, 54.4, 0, .2],
     [SWING, '🌸 Main ayunan', SWING[0] + (second ? .55 : -.55), SWING[1], 0, .9, { swing: true }],
@@ -358,22 +388,22 @@ export function openWorld(place) {
       : [clamp(self.x + (POND.x - self.x) * .6, POND.x, POND.w / 2 - .7), clamp(self.z + (POND.z - self.z) * .6, POND.z, POND.d / 2 - .7)];
     face([x, z]);
     if (sea) { yaw = moveYaw = Math.PI + .45; pitch = -.16; } // agak serong supaya pelampung tidak tertutup badan
-    animate('fish', { x, z });
+    animate('fish', { x, z }); sfx('lempar'); setTimeout(() => { if (fishing && !closed) sfx('cebur'); }, sea ? 1100 : 600);
     fishing.meter.remove();
     fishing = { bite: false, power };
     note.textContent = `${powerName(power)} Lemparan ${Math.round(Math.hypot(x - self.x, z - self.z))} meter`;
     fishing.timer = setTimeout(() => {
       if (!fishing) return;
-      fishing.bite = true; note.textContent = '❗ Ada ikan! Cepat tarik!';
+      fishing.bite = true; note.textContent = '❗ Ada ikan! Cepat tarik!'; sfx('gigit');
       self.emote = { ...self.emote, bite: true }; sentAt = 0; sent = '';
       navigator.vibrate?.(200);
-      fishing.timer = setTimeout(() => { self.emote = null; endFish('Yah, lepas 😅'); }, 1800);
+      fishing.timer = setTimeout(() => { self.emote = null; endFish('Yah, lepas 😅'); sfx('lepas'); }, 1800);
     }, 1500 + Math.random() * (4500 - power * 2000));
   }
   function pull() {
     const { bite, power } = fishing || {}, spot = self.emote;
     endFish();
-    if (!bite) { self.emote = null; note.textContent = 'Kecepetan, ikannya kabur'; return; }
+    if (!bite) { self.emote = null; note.textContent = 'Kecepetan, ikannya kabur'; sfx('lepas'); return; }
     const got = rollFish(power, phase === 'malam'), { fish, muts, price, kg } = got;
     animate('catch', { x: spot.x, z: spot.z, f: fish.id, m: muts });
     setTimeout(() => { if (!closed) showCatch(got); }, 1400); // lihat ikannya terbang dulu
@@ -393,6 +423,7 @@ export function openWorld(place) {
       h('b', {}, `${muts.map((m) => MUTS[m][3]).join('')} ${fishTitle(fish, muts)}`),
       h('span', {}, `1 dari ${fish.odds.toLocaleString('id')} · ${kg} kg`), h('strong', {}, `Harga ${price} 🪙`), h('small', {}, 'Masuk keranjang. Jual di 🐟 Lapak'));
     root.append(card);
+    sfx(rank === 'biasa' ? 'ikan' : 'langka');
     navigator.vibrate?.(rank === 'biasa' ? 60 : [120, 60, 120, 60, 200]);
     setTimeout(() => card.remove(), rank === 'biasa' ? 3500 : 7000);
   }
@@ -440,7 +471,8 @@ export function openWorld(place) {
     if (now - last < 32 || document.hidden) return;
     const dt = Math.min(.08, (now - last) / 1000 || .033);
     last = now;
-    const ix = move.x + (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), iy = move.y + (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0);
+    const press = (a, b) => (keys[a] || keys[b] ? 1 : 0);
+    const ix = move.x + press('KeyD', 'ArrowRight') - press('KeyA', 'ArrowLeft'), iy = move.y + press('KeyS', 'ArrowDown') - press('KeyW', 'ArrowUp');
     const bed = asleep(me);
     if (bed) { self.x = BED[0] + (second ? .9 : -.3); self.z = -5; self.emote = null; }
     if (sliding() >= SLIDE.time) { // mendarat di kolam
@@ -586,6 +618,16 @@ export function openWorld(place) {
     // mic nyala otomatis selama duduk di api unggun
     if (self.emote?.fire && !talk) talk = startTalk(root, me, partner, !second, nameOf(partner));
     else if (!self.emote?.fire && talk) { talk(); talk = null; }
+    if (now - heard > 90) { // suara mengikuti tempat
+      heard = now;
+      const far = (x, z, max) => Math.max(0, 1 - Math.hypot(self.x - x, self.z - z) / max);
+      ambience({
+        sea: Math.max(0, Math.min(1, (self.z - 34) / 22)),
+        fall: Math.max(far(...around(24, 1.25), 30), far(...around(36, 1.25), 24), far(...around(10, 1.25), 14)),
+        high: Math.min(1, heightAt(self.x, self.z) / 24), fire: far(...PEAK, 14), night,
+        ride: !!onFun(self) || riding(self) >= 0, quiet: !!self.emote?.fire,
+      });
+    }
     engine.render(boxes, eye, target, LIGHTS[phase], mountainScenery());
     const sign = Math.hypot(self.x - BAG[0], self.z - BAG[1]) < 16 && engine.project(BAG[0], 2.75, BAG[1]);
     bagTag.hidden = !sign;
@@ -614,11 +656,11 @@ export function openWorld(place) {
   function close() {
     closed = true;
     cancelAnimationFrame(raf);
-    endFish(); talkBox.destroy();
+    endFish(); talkBox.destroy(); closeMap?.(); soundStop();
     talk?.(); sky.close();
     document.removeEventListener('visibilitychange', hidden_);
     offs.forEach((off) => off());
-    removeEventListener('keydown', key); removeEventListener('keyup', key);
+    removeEventListener('keydown', key); removeEventListener('keyup', key); removeEventListener('blur', lift);
     setDoc(posRef(me), { x: self.x, z: self.z, r: self.r, at: 0 }).catch(() => {});
     engine?.destroy();
     leaveFull();

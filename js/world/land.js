@@ -8,7 +8,7 @@ export { SWING };
 export const WHEEL = { x: 48, z: -3, y: 6, r: 5 };
 export const RIDE_TIME = 30;
 export const PLACES = {
-  rumah: ['🏡 Rumah & kebun', 0, 2], pantai: ['🏖️ Pantai', 0, 51], hutan: ['⛰️ Kaki gunung (jalur naik)', -57, 0, 1.57], puncak: ['🏕️ Kemah di puncak', -97, 4, .9], terjun: ['🌊 Air terjun & sungai', -66.5, 37, .95, .14],
+  rumah: ['🏡 Rumah & kebun', 0, 2], pantai: ['🏖️ Pantai', 0, 51], hutan: ['⛰️ Kaki gunung (jalur naik)', -57, 0, 1.57], puncak: ['🏕️ Kemah di puncak', -97, 4, .9], terjun: ['🌊 Air terjun & sungai', -81, 45, .55, .14],
   pasar: ['🎡 Pasar malam', 48, .5], bunga: ['🌸 Padang bunga', 0, -38], bintang: ['🌠 Bukit Bintang', -34, -32],
   balap: ['🚙 Gerbang balap (pantai)', 20, 50, Math.PI],
   air: ['🏊 Waterpark', 45, 15.5, 2.36], samsak: ['🥊 Samsak mantan', 6, 1],
@@ -18,13 +18,13 @@ export const PLACES = {
 export const HILL = [-34, -36];
 // Bukit Bintang: bukit bertingkat setinggi 3, puncaknya datar
 export const heightAt = (x, z) => {
-  if (inMountain(x, z) && (z <= 47)) return mountHeight(x, z);
+  if (z <= 47 && (x < -60 || inMountain(x, z))) return mountHeight(x, z);
   if (z > 38) return z >= 47 ? -4 : (-4 * (z - 38)) / 9;
   return Math.max(0, Math.min(3, (12 - Math.hypot(x - HILL[0], z - HILL[1])) / 2));
 };
 export const PIER = 9; // dermaga kayu di pantai (x), sampai z 70
 const onPier = (x, z) => Math.abs(x - PIER) < 1.3 && z > 56;
-export const clampLand = (x, z) => (inMountain(x, z) && z <= 45 ? [x, z] : [Math.max(-60, Math.min(60, x)), Math.max(-55, Math.min(onPier(x, z) ? 69.5 : 62, z))]);
+export const clampLand = (x, z) => (x < -60 || (inMountain(x, z) && z <= 45) ? [Math.max(-146, x), Math.max(-55, Math.min(61, z))] : [Math.max(-60, Math.min(60, x)), Math.max(-55, Math.min(onPier(x, z) ? 69.5 : 62, z))]);
 export const nearSea = (x, z) => x > -62 && z > 57.5;
 export const seaTarget = (x, z) => [x, 64.5];
 export const blockedLand = (x, z) => (x < -60 ? !mountWalkable(x, z) : (z > 61 && !onPier(x, z)) || (z > 37.6 && z < 47 && Math.abs(x) > 5.6)

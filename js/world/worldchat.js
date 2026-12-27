@@ -4,6 +4,7 @@ import { h, run } from '../core/utils.js';
 import { S, nameOf } from '../core/state.js';
 import { baseMessage, preview } from '../chat/composer.js';
 import { sendPush } from '../notifications/notifications.js';
+import { sfx } from './sound.js';
 
 export function createWorldChat() {
   const me = S.user.uid, bubbles = {}, opened = Date.now();
@@ -16,7 +17,7 @@ export function createWorldChat() {
   const form = h('form', { onsubmit: (e) => { e.preventDefault(); run(send); } }, input, h('button.primary', { type: 'submit' }, '➤'),
     h('button.icon', { type: 'button', 'aria-label': 'Tutup chat', onclick: () => toggle(false) }, '✕'));
   const panel = h('div.w-chat', { hidden: true }, form, list);
-  for (const type of ['keydown', 'keyup']) input.addEventListener(type, (e) => e.stopPropagation()); // huruf tidak menggerakkan karakter
+  for (const type of ['keydown', 'keyup']) input.addEventListener(type, (e) => { e.stopPropagation(); if (e.key === 'Escape') toggle(false); }); // huruf tidak menggerakkan karakter
 
   async function send() {
     const text = input.value.trim();
@@ -47,7 +48,7 @@ export function createWorldChat() {
       seenId = last.id;
       if (fresh && last.from !== me) {
         bubbles[last.from] = { text: preview(last), until: Date.now() + 9000 };
-        navigator.vibrate?.(80);
+        navigator.vibrate?.(80); sfx('pesan');
         if (panel.hidden) { unread++; badge.textContent = unread; badge.hidden = false; }
       }
     } else if (seenId === null) seenId = '';

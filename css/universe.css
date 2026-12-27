@@ -222,3 +222,24 @@ body:has(.viewer.world) #toasts { z-index: 50; }
 .w-chat p.mine{align-self:flex-end;background:linear-gradient(135deg,#a855f7,#ec4899)}
 .w-chat p small{display:block;opacity:.7;font-size:.7rem}
 .w-say{white-space:normal!important;width:max-content;max-width:190px;background:#fff!important;color:#1f1147!important;border-radius:14px!important;padding:5px 10px!important;word-break:break-word;text-align:center}
+
+/* peta */
+.w-map{position:absolute;inset:0;z-index:7;display:flex;flex-direction:column;background:#160f2ef7;color:#fff;padding:6px;gap:4px}
+.w-map header{display:flex;align-items:center;gap:8px;font-size:.85rem}
+.w-map header small{flex:1;opacity:.75;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.w-map header button{background:#ffffff1c;color:#fff;border:0;border-radius:14px;padding:6px 12px}
+.w-map .fit{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;container-type:size}
+.w-map .board{position:relative;width:min(100cqw,155cqh);aspect-ratio:214/138;border-radius:14px;overflow:hidden}
+.w-map canvas{width:100%;height:100%;display:block}
+.w-map .pin{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:2px;color:#fff;line-height:1}
+.w-map .pin i{font-style:normal;font-size:1.15rem;background:#fff;border-radius:50%;width:28px;height:28px;display:grid;place-items:center;box-shadow:0 2px 6px #0007}
+.w-map .pin span{font-size:.56rem;margin-top:2px;background:#000a;border-radius:6px;padding:1px 4px;white-space:nowrap}
+.w-map .dot{position:absolute;transform:translate(-50%,-50%);pointer-events:none;display:flex;flex-direction:column;align-items:center;z-index:2;transition:left .4s linear,top .4s linear}
+.w-map .dot[hidden]{display:none}
+.w-map .dot b{width:15px;height:15px;border-radius:50%;background:#ec4899;border:3px solid #fff;animation:ping 1.2s infinite}
+.w-map .dot.her b{background:#8b5cf6}
+.w-map .dot.old b{background:#9ca3af;animation:none}
+.w-map .dot span{font-size:.62rem;background:#ec4899;border-radius:6px;padding:1px 5px;white-space:nowrap}
+.w-map .dot.her span{background:#8b5cf6}
+.w-map .dot.old span{background:#6b7280}
+@keyframes ping{50%{box-shadow:0 0 0 7px #ffffff55}}

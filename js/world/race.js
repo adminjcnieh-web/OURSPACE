@@ -6,6 +6,7 @@ import { createEngine, rgb, CUBE, BALL, TUBE, CONE } from './engine.js';
 import { LIGHTS, lookNumber, phaseOf, worldBoxes } from './scene.js';
 import { heightAt, landBoxes, blocksView, farBoxes } from './land.js';
 import { mountainScenery, mountainBoxes } from './mountain.js';
+import { sfx, engineSound, soundStop } from './sound.js';
 import { parkBoxes } from './fun.js';
 
 const LAPS = 2, HALF = 4.5;
@@ -205,8 +206,8 @@ export function openRace(back) {
       if (car.jump >= 0) { car.jump += dt; if (car.jump > .9) car.jump = -1; }
       if (car.jump < 0) {
         BOOSTS.forEach(([s, d]) => { if (near(s, d, 1.6)) car.boost = 1.1; });
-        ROCKS.forEach(([s, d], i) => { if (car.slow <= -.8 && near(s, d, 1.2)) { car.slow = .7; car.v = 6; navigator.vibrate?.(150); } });
-        COINS.forEach(([s, d], i) => { const key = `${lap}:${i}`; if (!car.hit.has(key) && near(s, d, 1.3)) { car.hit.add(key); coins++; } });
+        ROCKS.forEach(([s, d], i) => { if (car.slow <= -.8 && near(s, d, 1.2)) { car.slow = .7; car.v = 6; sfx('tabrak'); navigator.vibrate?.(150); } });
+        COINS.forEach(([s, d], i) => { const key = `${lap}:${i}`; if (!car.hit.has(key) && near(s, d, 1.3)) { car.hit.add(key); coins++; sfx('koin'); } });
       }
       if (running && car.s >= LENGTH * LAPS) finish(now);
     }
@@ -214,6 +215,7 @@ export function openRace(back) {
       sentAt = now;
       setDoc(ref('games', `race_${me}`), { s: Math.round(car.s * 10) / 10, d: Math.round(car.d * 10) / 10, v: Math.round(car.v), at: Date.now() }).catch(() => {});
     }
+    engineSound(state === 'run' ? car.v : 0);
     draw(now, dt);
     raf = requestAnimationFrame(step);
   }
@@ -253,12 +255,12 @@ export function openRace(back) {
       : `Rekor: kamu ${best[me] ? clock(best[me]) : '-'} · ${nameOf(partner)} ${best[partner] ? clock(best[partner]) : '-'}`;
   }
 
-  const key = (e) => { if (e.key === 'ArrowLeft') hold.left = e.type === 'keydown'; if (e.key === 'ArrowRight') hold.right = e.type === 'keydown'; };
+  const key = (e) => { if (e.code === 'ArrowLeft' || e.code === 'KeyA') hold.left = e.type === 'keydown'; if (e.code === 'ArrowRight' || e.code === 'KeyD') hold.right = e.type === 'keydown'; };
   addEventListener('keydown', key); addEventListener('keyup', key);
   raf = requestAnimationFrame((t) => { last = t; step(t); });
   function close() {
     cancelAnimationFrame(raf);
-    offs.forEach((off) => off());
+    offs.forEach((off) => off()); soundStop();
     removeEventListener('keydown', key); removeEventListener('keyup', key);
     engine.destroy();
     leaveFull();
