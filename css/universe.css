@@ -255,3 +255,6 @@ body:has(.viewer.world) #toasts { z-index: 50; }
 .world.sea .w-actions{right:82px}
 .sea-where{position:absolute;left:50%;top:58px;transform:translateX(-50%);color:#fff;font-size:.75rem;background:#0007;border-radius:12px;padding:3px 10px;pointer-events:none;white-space:nowrap}
 .sea-where:empty{display:none}
+.w-map .board.sea-board{width:min(100cqw,140cqh);aspect-ratio:7/5;border-radius:50%/40%;background:radial-gradient(circle,#e8d8a0 0 12%,#38bdd8 45%,#0b6fa8 75%,#064a75)}
+.sea-pad.fast{bottom:156px}
+.sea-pad.on{background:#f59e0bcc}
