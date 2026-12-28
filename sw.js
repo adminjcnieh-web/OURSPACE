@@ -1,5 +1,5 @@
 // Service worker: cache kerangka aplikasi + terima push.
-const CACHE = 'ourspace-shell-v24';
+const CACHE = 'ourspace-shell-v25';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
@@ -17,6 +17,7 @@ self.addEventListener('fetch', (e) => {
   const fixed = (url.host === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/'))
     || url.host === 'fonts.gstatic.com' || url.host === 'fonts.googleapis.com';
   if (!own && !fixed) return;
+  if (url.pathname.endsWith('/version.json')) return; // selalu langsung dari server
   const work = (async () => {
     const cache = await caches.open(CACHE);
     const saved = await cache.match(e.request);

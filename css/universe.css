@@ -258,3 +258,11 @@ body:has(.viewer.world) #toasts { z-index: 50; }
 .w-map .board.sea-board{width:min(100cqw,140cqh);aspect-ratio:7/5;border-radius:50%/40%;background:radial-gradient(circle,#e8d8a0 0 12%,#38bdd8 45%,#0b6fa8 75%,#064a75)}
 .sea-pad.fast{bottom:156px}
 .sea-pad.on{background:#f59e0bcc}
+
+/* pop-up update */
+.update-pop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:#0b0620d9;padding:20px}
+.update-card{background:#1b1035;color:#fff;border:1px solid #ffffff2a;border-radius:22px;padding:22px;max-width:320px;text-align:center;display:grid;gap:10px;max-height:100%;overflow:auto}
+.update-card h3,.update-card p{margin:0}
+.update-card p{font-size:.88rem;opacity:.85}
+.update-icon{font-size:2.2rem}
+.update-later{background:none;border:0;color:#c4b5fd;padding:6px}

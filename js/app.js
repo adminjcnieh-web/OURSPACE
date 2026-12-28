@@ -14,11 +14,13 @@ import { gamesView } from './extras/games.js';
 import { initSettings, applyLook } from './extras/settings.js';
 import { initPet, doAction, pet } from './universe/pet.js';
 import { initSky } from './universe/sky.js';
+import { initUpdate } from './core/update.js';
 import { refreshPush } from './notifications/notifications.js';
 
 const NAV = [['chat', '💬', 'Chat'], ['pet', '🐾', 'Pet'], ['sky', '🌌', 'Sky'], ['games', '🎮', 'Games'], ['gallery', '🖼️', 'Galeri'], ['calls', '📞', 'Panggilan'], ['more', '✨', 'Kita'], ['settings', '⚙️', 'Atur']];
 
 applyLook();
+initUpdate();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.warn);
 
 if (firebaseConfig.apiKey.startsWith('ISI_')) {
