@@ -4,9 +4,13 @@ import { h, run, form, toast } from '../core/utils.js';
 import { S, nameOf, track, emit } from '../core/state.js';
 import { ACTIONS, DAILY, WEEKLY, SHOP, SPECIES, STAT_NAMES, DURATION, DOING, dayNo, weekNo, levelOf, current } from './data.js';
 import { petSvg } from './art.js';
+import { pleaActive, nextPlea } from './plea.js';
+import { khaiId } from '../world/khai.js';
 
 export let pet = null;
 let root, tab = 'care', lastSeen = 0, anim = null, animTimer, loaded = false;
+let worldState = {};
+const amPapah = () => khaiId(worldState) === S.user.uid;
 const petRef = () => ref('pet', 'state');
 const who = (id) => (id === S.user.uid ? S.me?.name || 'Kamu' : S.partner?.name || 'Pasanganmu');
 const denied = (e) => (e.code === 'permission-denied'
@@ -14,6 +18,12 @@ const denied = (e) => (e.code === 'permission-denied'
 
 export function initPet(el) {
   root = el;
+  track(onSnapshot(ref('games', 'world'), (s) => { worldState = s.data() || {}; }, () => {}));
+  // celoteh berganti tiap beberapa detik selama halaman pet terbuka
+  setInterval(() => {
+    const bubble = S.view === 'pet' && pleaActive() && root.querySelector('.pet-say');
+    if (bubble) bubble.textContent = nextPlea(amPapah());
+  }, 6000);
   track(onSnapshot(petRef(), (s) => {
     const data = s.data({ serverTimestamps: 'estimate' }) || null;
     const at = data?.last?.at?.toMillis?.() || 0;
@@ -130,7 +140,7 @@ function stage() {
   const recent = pet.last && ACTIONS[pet.last.a];
   const say = activity ? '' : mood === 'sick' ? 'Aku nggak enak badan… rawat aku ya' : stats.full < 30 ? 'Aku lapar 🥺' : stats.energy < 25 ? 'Ngantuk…' : stats.clean < 30 ? 'Aku kotor nih' : stats.happy > 75 ? 'Aku senang banget! 💜' : 'Main sama aku, yuk';
   return h('div.pet-stage', { class: activity === 'walk' ? 'walking' : '' },
-    h('div.pet-say', {}, now ? `${DOING[now.a]} · ${Math.ceil(now.left / 60000)} mnt lagi` : say),
+    h('div.pet-say', {}, pleaActive() ? nextPlea(amPapah()) : now ? `${DOING[now.a]} · ${Math.ceil(now.left / 60000)} mnt lagi` : say),
     art,
     h('p.pet-log', {}, recent ? `${who(pet.last.by)} ${ACTIONS[pet.last.a][6]} ${pet.last.a === 'memory' ? '' : pet.name}` : `${who(pet.last?.by)} merawat ${pet.name}`));
 }

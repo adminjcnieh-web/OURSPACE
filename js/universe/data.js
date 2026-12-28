@@ -46,7 +46,10 @@ export const weekNo = (d) => Math.floor((d + 3) / 7);
 export const levelOf = (xp) => Math.floor(xp / 100) + 1;
 
 // Turun seiring waktu, tidak pernah di bawah 10 (hewan tidak bisa mati).
+// rawat otomatis: semua bar penuh sampai Rabu 30 Des 2026 berakhir (WIB), lalu turun pelan dari penuh
+const AUTO_UNTIL = Date.parse('2026-12-31T00:00:00+07:00');
 export function current(pet) {
-  const hours = Math.max(0, (Date.now() - (pet.statsAt?.toMillis?.() ?? Date.now())) / 3600000);
-  return Object.fromEntries(Object.keys(DECAY).map((k) => [k, Math.round(Math.max(10, pet.stats[k] - DECAY[k] * hours))]));
+  const now = Date.now(), at = pet.statsAt?.toMillis?.() ?? now, covered = at < AUTO_UNTIL;
+  const hours = Math.max(0, (now - (covered ? AUTO_UNTIL : at)) / 3600000);
+  return Object.fromEntries(Object.keys(DECAY).map((k) => [k, Math.round(Math.max(10, (covered ? 100 : pet.stats[k]) - DECAY[k] * hours))]));
 }
