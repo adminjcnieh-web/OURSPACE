@@ -1,6 +1,6 @@
 // Mesin 3D mini (WebGL tanpa library): balok, bola, tabung, kerucut, dengan cahaya dan kabut.
-const VS = `attribute vec3 p, n, q; uniform mat4 vp; uniform vec3 at, size, color, sun, amb; uniform mediump vec3 eye; uniform mediump float glow; uniform float ry; varying vec3 c, w;
-void main() { float s = sin(ry), k = cos(ry); mat3 r = mat3(k, 0., -s, 0., 1., 0., s, 0., k);
+const VS = `attribute vec3 p, n, q; uniform mat4 vp; uniform vec3 at, size, color, sun, amb; uniform mediump vec3 eye; uniform mediump float glow; uniform mat3 r; varying vec3 c, w;
+void main() {
   vec3 world = r * (p * size) + at, normal = normalize(r * (n / max(size, vec3(.001))));
   float d = max(dot(normal, normalize(vec3(.45, .8, .4))), 0.);
   vec3 lit = color * q * (amb * (.82 + .18 * normal.y) + sun * d);
@@ -37,6 +37,8 @@ function shapes(LON = 14, LAT = 9) {
   return list;
 }
 
+const turn = new Float32Array(9);
+const yawMat = (a) => { const s = Math.sin(a), k = Math.cos(a); turn[0] = k; turn[2] = -s; turn[4] = 1; turn[6] = s; turn[8] = k; return turn; };
 const mul = (a, b) => {
   const o = new Float32Array(16);
   for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
@@ -98,7 +100,7 @@ export function createEngine(canvas) {
     gl.vertexAttribPointer(ap, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(an, 3, gl.FLOAT, false, 24, 12);
     gl.disableVertexAttribArray(aq); gl.vertexAttrib3f(aq, 1, 1, 1);
   };
-  const u = Object.fromEntries(['vp', 'at', 'size', 'ry', 'color', 'eye', 'fog', 'sun', 'amb', 'glow'].map((n) => [n, gl.getUniformLocation(program, n)]));
+  const u = Object.fromEntries(['vp', 'at', 'size', 'r', 'color', 'eye', 'fog', 'sun', 'amb', 'glow'].map((n) => [n, gl.getUniformLocation(program, n)]));
   gl.enable(gl.DEPTH_TEST);
   let vp = new Float32Array(16);
 
@@ -122,15 +124,15 @@ export function createEngine(canvas) {
         } else gl.bindBuffer(gl.ARRAY_BUFFER, b);
         gl.vertexAttribPointer(ap, 3, gl.FLOAT, false, 36, 0); gl.vertexAttribPointer(an, 3, gl.FLOAT, false, 36, 12);
         gl.enableVertexAttribArray(aq); gl.vertexAttribPointer(aq, 3, gl.FLOAT, false, 36, 24);
-        gl.uniform3f(u.at, 0, 0, 0); gl.uniform3f(u.size, 1, 1, 1); gl.uniform3f(u.color, 1, 1, 1); gl.uniform1f(u.ry, 0); gl.uniform1f(u.glow, 0);
+        gl.uniform3f(u.at, 0, 0, 0); gl.uniform3f(u.size, 1, 1, 1); gl.uniform3f(u.color, 1, 1, 1); gl.uniformMatrix3fv(u.r, false, yawMat(0)); gl.uniform1f(u.glow, 0);
         gl.drawArrays(gl.TRIANGLES, 0, mesh.length / 9);
       }
       useShapes();
-      for (const [x, y, z, sx, sy, sz, color, ry = 0, shape = CUBE, glow = 0] of items) {
+      for (const [x, y, z, sx, sy, sz, color, ry = 0, shape = CUBE, glow = 0, , matrix] of items) { // matrix: putaran bebas
         gl.uniform3f(u.at, x, y, z);
         gl.uniform3f(u.size, sx, sy, sz);
         gl.uniform3fv(u.color, color);
-        gl.uniform1f(u.ry, ry);
+        gl.uniformMatrix3fv(u.r, false, matrix || yawMat(ry));
         gl.uniform1f(u.glow, glow);
         gl.drawArrays(gl.TRIANGLES, range[shape][0], range[shape][1]);
       }

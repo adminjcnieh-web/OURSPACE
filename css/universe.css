@@ -243,3 +243,15 @@ body:has(.viewer.world) #toasts { z-index: 50; }
 .w-map .dot.her span{background:#8b5cf6}
 .w-map .dot.old span{background:#6b7280}
 @keyframes ping{50%{box-shadow:0 0 0 7px #ffffff55}}
+
+/* bawah laut */
+.world.sea{background:linear-gradient(#9fe8ff,#1c9fd0 22%,#0b6fa8 60%,#064a75)}
+.world.sea.night{background:linear-gradient(#2b5a8f,#0c3266 30%,#06204a)}
+.sea-rays{position:absolute;inset:0 0 35% 0;pointer-events:none;mix-blend-mode:screen;opacity:.35;background:repeating-linear-gradient(102deg,transparent 0 46px,#bff4ff55 70px,transparent 96px 150px);-webkit-mask-image:linear-gradient(#000,transparent);mask-image:linear-gradient(#000,transparent);animation:rays 9s ease-in-out infinite alternate}
+.world.sea.night .sea-rays{opacity:.12}
+@keyframes rays{to{background-position:90px 0}}
+.sea-pad{position:absolute;right:14px;width:56px;height:56px;border-radius:50%;border:2px solid #ffffff66;background:#04243d99;color:#fff;font-size:1.3rem;z-index:3;touch-action:none;user-select:none}
+.sea-pad.up{bottom:88px}.sea-pad.down{bottom:20px}
+.world.sea .w-actions{right:82px}
+.sea-where{position:absolute;left:50%;top:58px;transform:translateX(-50%);color:#fff;font-size:.75rem;background:#0007;border-radius:12px;padding:3px 10px;pointer-events:none;white-space:nowrap}
+.sea-where:empty{display:none}

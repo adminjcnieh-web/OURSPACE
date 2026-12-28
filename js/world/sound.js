@@ -35,6 +35,8 @@ function hiss(dur, freq, vol, at = 0, type = 'bandpass') {
 const notes = (list, gap = .11, opt = {}) => list.forEach((f, i) => tone(f, .22, { at: i * gap, type: 'triangle', ...opt }));
 
 const FX = {
+  gelembung: () => [0, .09, .2].forEach((at) => tone(280 + Math.random() * 220, .1, { to: 900, vol: .07, at: at + Math.random() * .04 })),
+  lumba: () => [0, .16, .3].forEach((at) => tone(1500, .13, { to: 3100, vol: .06, at })),
   klik: () => tone(620, .07, { to: 900, vol: .07 }),
   langkah: () => hiss(.07, 380 + Math.random() * 160, .09, 0, 'lowpass'),
   kayu: () => tone(150 + Math.random() * 30, .07, { to: 90, type: 'triangle', vol: .12 }),
@@ -65,9 +67,16 @@ const due = (key, seconds) => {
 };
 let beat = 0;
 // dipanggil tiap frame: seberapa dekat ke laut, air terjun, api, dan sedang apa
-export function ambience({ sea = 0, fall = 0, high = 0, fire = 0, night = false, ride = false, quiet = false }) {
+export function ambience({ sea = 0, fall = 0, high = 0, fire = 0, night = false, ride = false, quiet = false, deep = false }) {
   if (!on || !ac || ac.state !== 'running') return;
   master.gain.setTargetAtTime(volume() * (quiet ? .25 : 1), ac.currentTime, .2);
+  if (deep) { // gemuruh dalam laut + gelembung sesekali
+    loops.ombak.gain.setTargetAtTime(.2 + .05 * Math.sin(ac.currentTime * .5), ac.currentTime, .4);
+    loops.angin.gain.setTargetAtTime(.1, ac.currentTime, .4); loops.air.gain.setTargetAtTime(0, ac.currentTime, .2);
+    if (due('blub', .8 + Math.random() * 2.5)) tone(180 + Math.random() * 260, .12, { to: 700, vol: .04 });
+    if (due('paus', 14 + Math.random() * 12)) tone(130, 2.4, { to: 280, vol: .05 });
+    return;
+  }
   loops.ombak.gain.setTargetAtTime(sea * (.14 + .1 * Math.sin(ac.currentTime * .9)), ac.currentTime, .25);
   loops.air.gain.setTargetAtTime(fall * .3, ac.currentTime, .25);
   loops.angin.gain.setTargetAtTime(.02 + high * .12, ac.currentTime, .4);

@@ -32,15 +32,15 @@ function paint(c) {
 }
 
 // you() / partner() -> { x, z, live } atau null
-export function openMap(root, places, { you, partner, partnerName, go, race }) {
+export function openMap(root, places, { you, partner, partnerName, go, race, sea }) {
   const canvas = h('canvas', { width: 1070, height: 690 });
   const dot = (cls, label) => h(`div.dot.${cls}`, {}, h('b'), h('span', {}, label));
   const mine = dot('me', 'Kamu'), theirs = dot('her', partnerName);
   const board = h('div.board', {}, canvas, Object.entries(PINS).filter(([k]) => places[k]).map(([k, [x, z, name]]) => h('button.pin', {
     style: `left:${px(x)}%;top:${pz(z)}%`, 'aria-label': places[k][0], onclick: () => { close(); go(places[k]); },
-  }, h('i', {}, places[k][0].split(' ')[0]), h('span', {}, name))), mine, theirs);
+  }, h('i', {}, places[k][0].split(' ')[0]), h('span', {}, name))), h('button.pin', { style: `left:${px(9)}%;top:${pz(71)}%`, 'aria-label': 'Bawah laut', onclick: () => { close(); sea(); } }, h('i', {}, '🤿'), h('span', {}, 'Bawah laut')), mine, theirs);
   const note = h('small');
-  const view = h('div.w-map', {}, h('header', {}, h('b', {}, '🗺️ Ketuk tempat untuk pindah'), note, h('button', { onclick: () => { close(); race(); } }, '🏁 Balap'), h('button', { 'aria-label': 'Tutup peta', onclick: () => close() }, '✕')), h('div.fit', {}, board));
+  const view = h('div.w-map', {}, h('header', {}, h('b', {}, '🗺️ Ketuk tempat untuk pindah'), note, h('button', { onclick: () => { close(); sea(); } }, '🤿 Nyelam'), h('button', { onclick: () => { close(); race(); } }, '🏁 Balap'), h('button', { 'aria-label': 'Tutup peta', onclick: () => close() }, '✕')), h('div.fit', {}, board));
   const place = (el, p) => {
     el.hidden = !p;
     if (p) { el.style.left = `${Math.max(1, Math.min(99, px(p.x)))}%`; el.style.top = `${Math.max(2, Math.min(98, pz(p.z)))}%`; }
@@ -49,7 +49,7 @@ export function openMap(root, places, { you, partner, partnerName, go, race }) {
     const her = partner();
     place(mine, you()); place(theirs, her);
     theirs.classList.toggle('old', !!her && !her.live);
-    note.textContent = !her ? `${partnerName} belum pernah masuk` : her.live ? `${partnerName} lagi di pulau 💕` : `titik abu = tempat terakhir ${partnerName}`;
+    note.textContent = !her ? `${partnerName} belum pernah masuk` : her.sea ? `${partnerName} lagi nyelam 🤿` : her.live ? `${partnerName} lagi di pulau 💕` : `titik abu = tempat terakhir ${partnerName}`;
   };
   const timer = setInterval(update, 400);
   function close() { clearInterval(timer); view.remove(); }

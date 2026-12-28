@@ -16,6 +16,8 @@ import { createGifts } from './gifts.js';
 import { PEAK, DECK, around, mountainScenery, mountainBoxes } from './mountain.js';
 import { createWorldChat } from './worldchat.js';
 import { season, rollFish, powerName, fishTitle, fishSVG, FISH, MUTS } from './fishing.js';
+import { openSea } from './sea.js';
+import { KHAI, khaiId, khaiKnown, khaiActive } from './khai.js';
 import { openMap } from './map.js';
 import { sfx, ambience, soundStart, soundStop, soundOn, toggleSound } from './sound.js';
 import { createSky } from './stargaze.js';
@@ -30,11 +32,11 @@ export function openWorld(place) {
   const me = S.user.uid, partner = S.partnerId, second = S.room.memberIds[1] === me;
   const canvas = h('canvas'), stick = h('div.w-stick', {}, h('i')), actions = h('div.w-actions'), coins = h('b.w-coins');
   const talkBox = createWorldChat();
-  const tags = [h('span.w-tag'), h('span.w-tag')], bagTag = h('span.w-tag', {}, 'MANTAN'), note = h('div.w-note');
+  const tags = [h('span.w-tag'), h('span.w-tag')], khaiTags = [h('span.w-tag', {}, KHAI), h('span.w-tag', {}, KHAI)], bagTag = h('span.w-tag', {}, 'MANTAN'), note = h('div.w-note');
   const emotes = h('div.w-emotes', {}, [['hug', '🤗'], ['jump', '⤴️'], ['dance', '💃'], ['love', '💗'], ['gift', '💝']].map(([k, icon]) => h('button', {
     'aria-label': k, onclick: () => { if (k === 'gift') return gifts.menu(); if (asleep(me) || self.emote?.k === 'sit' || self.emote?.k === 'wahana' || sliding() >= 0) return; if (k === 'jump') sfx('lompat'); if (k === 'hug') return hug(); self.emote = { k, at: Date.now() }; sentAt = 0; sent = ''; navigator.vibrate?.(30); },
   }, icon)));
-  const root = h('div.viewer.world', {}, canvas, ...tags, bagTag, stick, actions, note, emotes,
+  const root = h('div.viewer.world', {}, canvas, ...tags, ...khaiTags, bagTag, stick, actions, note, emotes,
     h('div.w-top', {}, h('button.icon', { 'aria-label': 'Tutup', onclick: close }, '✕'), coins,
       h('button.icon', { 'aria-label': 'Peta', onclick: travel }, '🗺️'), h('button.icon', { onclick: () => run(wardrobe) }, '👕'), talkBox.button, h('button.icon', { 'aria-label': 'Suara', onclick: (e) => { e.currentTarget.textContent = toggleSound() ? '🔊' : '🔇'; } }, soundOn() ? '🔊' : '🔇'), h('button.icon', { onclick: bag }, '🎒'), h('button.icon', { 'aria-label': 'Pet', onclick: () => run(togglePet) }, '🐾')));
   document.body.append(root);
@@ -72,6 +74,7 @@ export function openWorld(place) {
   let gifts = null, picked = 0;
   const offs = [
     onSnapshot(stateRef, (s) => { state = { ...fresh(), ...s.data() }; label(); gifts?.check(state); }),
+    onSnapshot(ref('games', `sea_${partner}`), (s) => { const p = s.data(); diving = p && !p.gone ? p.at : 0; }),
     onSnapshot(posRef(partner), (s) => {
       const p = s.data();
       if (!p) return;
@@ -205,8 +208,8 @@ export function openWorld(place) {
     closeMap?.();
     closeMap = openMap(root, PLACES, {
       you: () => self,
-      partner: () => (other.seen ? { x: other.tx ?? other.x, z: other.tz ?? other.z, live: Date.now() - other.seen < 45000 } : null),
-      partnerName: nameOf(partner), go: jumpTo, race,
+      partner: () => (Date.now() - diving < 15000 ? { x: 9, z: 72, live: true, sea: true } : other.seen ? { x: other.tx ?? other.x, z: other.tz ?? other.z, live: Date.now() - other.seen < 45000 } : null),
+      partnerName: nameOf(partner), go: jumpTo, race, sea: goSea,
     });
   }
   // ambil hati tersembunyi (sekali per hati per hari, dibagi berdua)
@@ -262,6 +265,8 @@ export function openWorld(place) {
     self.x = x; self.z = z; sentAt = 0; sent = '';
   }
   function race() { close(); openRace(() => openWorld('balap')); }
+  function goSea() { close(); openSea(() => openWorld('pantai')); }
+  let diving = 0;
 
   // ---------- tidur ----------
   const clock = (ms) => new Date(ms).toLocaleTimeString('id', { hour: '2-digit', minute: '2-digit' });
@@ -300,6 +305,17 @@ export function openWorld(place) {
     [[GAZEBO[0], GAZEBO[1] - .5], '💞 Duduk di gazebo', GAZEBO[0] + (second ? .55 : -.55), GAZEBO[1] - .8, 0, .65, { food: false }],
   ];
 
+  function khaiSpots() {
+    const two = S.room.memberIds[1] === khaiId(state);
+    const [vx, vz] = around(10.6, 5.75 + (two ? .09 : -.09));
+    return [{ x: HILL[0] + (two ? .8 : -.8), z: HILL[1] + .6, r: Math.PI, seat: .4 }, { x: vx, z: vz, r: Math.PI / 2 - 5.75, seat: .55 }];
+  }
+  // hilang selama Khai sendiri ada di pulau ini (atau tidur), dan setelah batas waktunya
+  function khaiShown() {
+    const id = khaiId(state);
+    return khaiActive() && id !== me && !asleep(id) && !(Date.now() - other.seen < 45000);
+  }
+
   function choices() {
     if (asleep(me)) return [];
     if (sliding() >= 0) return [];
@@ -314,6 +330,9 @@ export function openWorld(place) {
     if (self.emote?.k === 'sit') return [...(self.emote.gaze ? [['✍️ Tulis harapan', () => sky.write()]] : []), ['🧍 Berdiri', stand]];
     if (near(HILL, 9)) return [['🔭 Duduk lihat bintang', gaze]];
     const dist = ([x, z]) => Math.hypot(self.x - x, self.z - z);
+    if (!khaiKnown(state) && khaiSpots().some((p) => Math.hypot(self.x - p.x, self.z - p.z) < 3 && khaiShown(p)) && khaiId(state) !== me) {
+      return [['🧸 Ini patungku (aku Khai)', () => change((s) => { s.khai = me; return 'Sip, patungnya sekarang kamu'; })], ['🔭 Duduk di samping', () => (near(HILL, 9) ? gaze() : sit(...((v) => [v[0], v[1], Math.PI / 2 - 5.75, .55, {}])(around(10.6, 5.75 + (second ? .09 : -.09)))))]];
+    }
     const seat = SEATS.filter(([at, , , , , , , need]) => dist(at) < 2.3 && (!need || state.furn[need])).sort((a, b) => dist(a[0]) - dist(b[0]))[0];
     if (seat) return [[seat[7] === 'sofa' && state.furn.tv ? '📺 Nonton TV berdua' : seat[1], () => sit(...seat.slice(2, 7))], ...(inside(self) ? [['🛒 Hias rumah', shop]] : [])];
     if (inside(self) && near(BED, 1.8)) return [['😴 Tidur', sleep], ['🛒 Hias rumah', shop]];
@@ -324,6 +343,7 @@ export function openWorld(place) {
     if (near(STALL, 4.6)) return [['💰 Jual ikan', gifts.sell]];
     if ([[17, -7], [15, 9], [27, 9]].some(([x, z]) => near([x + 25, z], 3.4))) return [['🍢 Jajan', () => gifts.food(eat)]];
     if (inGarden(self.x, self.z) && !busy()) return [['💐 Petik bunga', pickBloom]];
+    if (self.z > 63 && Math.abs(self.x - 9) < 2.5 && !fishing) return [['🤿 Nyelam ke bawah laut', goSea], ['🎣 Mancing di laut', cast]];
     if (nearSea(self.x, self.z) && !fishing) return [['🎣 Mancing di laut', cast]];
     if (fishing?.meter) return [['🎯 LEMPAR!', throwLine]];
     if (fishing) return [[fishing.bite ? '❗ TARIK!' : '… tunggu', pull, fishing.bite ? 'bite' : '']];
@@ -583,6 +603,9 @@ export function openWorld(place) {
       const p = ridePos(age, isSecond);
       boxes.push(...gondola(p), ...sitBoxes({ ...a, x: p.x, z: p.z, r: 0 }, look, isSecond, now, p.y + 1.05));
     };
+    const kid = khaiId(state), kl = state.look[kid], kTwo = S.room.memberIds[1] === kid;
+    const statues = khaiSpots().map((p) => (khaiShown(p) && Math.hypot(p.x - focus.x, p.z - focus.z) < 40 ? p : null));
+    for (const p of statues) if (p) boxes.push(...at_(sitBoxes({ x: p.x, z: p.z, r: p.r }, kl, kTwo, now, p.seat), p.x, p.z));
     // yang tidur tetap kelihatan di kasur, walaupun sedang tidak membuka dunia
     const rest = (id, isSecond) => boxes.push(...sleepBoxes(isSecond, lookNumber(state.look[id], 'shirt', Number(isSecond)), lookNumber(state.look[id], 'hair', Number(isSecond)), state.furn.bed, now));
     if (bed) rest(me, second); else person(self, state.look[me], second);
@@ -632,6 +655,11 @@ export function openWorld(place) {
     const sign = Math.hypot(self.x - BAG[0], self.z - BAG[1]) < 16 && engine.project(BAG[0], 2.75, BAG[1]);
     bagTag.hidden = !sign;
     if (sign) bagTag.style.transform = `translate(${sign[0]}px, ${sign[1]}px) translate(-50%, -100%)`;
+    khaiSpots().forEach((p, i) => {
+      const xy = statues[i] && Math.hypot(p.x - self.x, p.z - self.z) < 26 && engine.project(p.x, heightAt(p.x, p.z) + p.seat + 2, p.z);
+      khaiTags[i].hidden = !xy;
+      if (xy) khaiTags[i].style.transform = `translate(${xy[0]}px,${xy[1]}px) translate(-50%,-100%)`;
+    });
     const napping = asleep(partner);
     [[self, bed ? 'Kamu 💤' : 'Kamu', true, bed && (second ? -7.45 : -8.55)], [other, `${nameOf(partner)}${napping ? ' 💤' : ''}`, online || !!napping, napping && (second ? -8.55 : -7.45)]].forEach(([a, name, show, pillow], i) => {
       const q = onFun(a) && funPos(onFun(a), now, (i === 0) === second);
