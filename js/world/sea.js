@@ -33,13 +33,15 @@ function fish(list, p, q, size, color, fin, t, i) {
 }
 export const dolphinAt = (k, t) => { const a = t * .17 + k * .5; return [Math.cos(a) * (22 + k * 3), 7.5 + Math.sin(t * .8 + k * 2) * 2.2, Math.sin(a) * (22 + k * 3)]; };
 function dolphin(list, k, t) {
+  const pink = k === 2; // lumba-lumba ketiga warna pink
+  const [body, belly, fin] = pink ? ['#fbcfe8', '#fff1f8', '#f9a8d4'] : ['#60a5fa', '#e0f2fe', '#3b82f6'];
   const p = dolphinAt(k, t), q = dolphinAt(k, t + .15), yaw = Math.atan2(q[0] - p[0], q[2] - p[2]), pitch = Math.atan2(q[1] - p[1], Math.hypot(q[0] - p[0], q[2] - p[2]));
   const b = rig(list, p[0], p[1], p[2], orient(yaw, pitch)), beat = Math.sin(t * 5 + k);
-  b.put([0, 0, 0], 1, 1.05, 2.6, '#60a5fa'); b.put([0, -.22, .15], .86, .7, 2.2, '#e0f2fe');
-  b.put([0, .05, 1.35], .7, .72, .8, '#60a5fa'); b.put([0, -.1, 1.85], .24, .2, .7, '#93c5fd');
-  b.put([0, .68, -.1], .12, .66, .55, '#3b82f6', CONE);
-  for (const s of [-1, 1]) { b.put([s * .34, .14, 1.55], .13, .13, .13, '#0f172a'); b.put([s * .62, -.3, .4], .7, .1, .36, '#3b82f6'); }
-  b.put([0, beat * .16, -1.45], .5, .5, 1, '#60a5fa'); b.put([0, beat * .4, -2.05], 1.3, .1, .48, '#3b82f6', BALL, 0, Rx(beat * .45));
+  b.put([0, 0, 0], 1, 1.05, 2.6, body); b.put([0, -.22, .15], .86, .7, 2.2, belly);
+  b.put([0, .05, 1.35], .7, .72, .8, body); b.put([0, -.1, 1.85], .24, .2, .7, belly);
+  b.put([0, .68, -.1], .12, .66, .55, fin, CONE);
+  for (const s of [-1, 1]) { b.put([s * .34, .14, 1.55], .13, .13, .13, '#0f172a'); b.put([s * .62, -.3, .4], .7, .1, .36, fin); }
+  b.put([0, beat * .16, -1.45], .5, .5, 1, body); b.put([0, beat * .4, -2.05], 1.3, .1, .48, fin, BALL, 0, Rx(beat * .45));
 }
 function turtle(list, t) {
   const at = (s) => { const a = -s * .06; return [Math.cos(a) * 14 + 6, 4 + Math.sin(s * .3) * 1.4, Math.sin(a) * 14 - 8]; };
@@ -150,7 +152,8 @@ export function openSea(back) {
     if (e.pointerId !== dragId) return;
     cam -= (e.clientX - from[0]) * .007; tilt = Math.max(-.5, Math.min(.9, tilt + (e.clientY - from[1]) * .005)); from = [e.clientX, e.clientY];
   };
-  canvas.onpointerup = canvas.onpointercancel = () => { dragId = null; };
+  canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = () => { dragId = null; };
+  root.addEventListener('contextmenu', (e) => e.preventDefault());
   const keys = {};
   const typing = () => /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName);
   const key = (e) => {

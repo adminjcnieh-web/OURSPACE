@@ -23,6 +23,7 @@ import { sfx, ambience, soundStart, soundStop, soundOn, toggleSound } from './so
 import { createSky } from './stargaze.js';
 import { startTalk } from './talk.js';
 import { worldBoxes, avatarBoxes, sitBoxes, lookNumber, heart, LIGHTS, phaseOf, FOUNTAIN, SPOTS, POND, FURNITURE, LOOKS } from './scene.js';
+import { coastBoxes, heldFishBoxes } from './coast.js';
 
 const GATE = [20, 52]; // gerbang balap di pantai
 const FLOWERS = ['🌷 Tulip', '🌻 Matahari', '💐 Lavender', '🌹 Mawar', '🌸 Sakura', '🤍 Melati', '🪻 Anggrek'];
@@ -159,7 +160,8 @@ export function openWorld(place) {
     pitch = Math.max(-.45, Math.min(.9, pitch - (e.clientY - lookY) * .004));
     lookX = e.clientX; lookY = e.clientY;
   };
-  canvas.onpointerup = canvas.onpointercancel = () => { lookId = null; };
+  canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = () => { lookId = null; };
+  root.addEventListener('contextmenu', (e) => e.preventDefault()); // cegah menu klik-kanan browser nyangkut pas puter kamera
   // laptop: WASD / panah jalan, Spasi lompat, E tombol aksi, M peta, C chat
   const keys = {};
   const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
@@ -426,6 +428,7 @@ export function openWorld(place) {
     if (!bite) { self.emote = null; note.textContent = 'Kecepetan, ikannya kabur'; sfx('lepas'); return; }
     const got = rollFish(power, phase === 'malam'), { fish, muts, price, kg } = got;
     animate('catch', { x: spot.x, z: spot.z, f: fish.id, m: muts });
+    self.hold = { id: fish.id, kg, until: Date.now() + 3200 }; sentAt = 0; sent = '';
     setTimeout(() => { if (!closed) showCatch(got); }, 1400); // lihat ikannya terbang dulu
     run(() => change((s) => {
       const old = s.dex?.[fish.id] || { n: 0, kg: 0, muts: [] };
@@ -470,7 +473,12 @@ export function openWorld(place) {
     });
     modal('🎒 Koleksi berdua', h('div', {}, h('p', {}, `📖 Buku ikan ${Object.keys(dex).length}/${FISH.length}`),
       h('p.muted', {}, `${now.name}: ikan bisa jadi ${MUTS[now.mut][0]} (${now.left} menit lagi ganti musim)`), h('div.dex-grid', {}, cards),
-      items.map(([name, n]) => h('p', {}, `${name} × ${n}`))));
+      items.length ? h('div.bag-items', {}, items.map(([name, n]) => h('p', {}, h('span', {}, `${name} × ${n}`),
+        h('button.bag-del', { 'aria-label': `Buang ${name}`, onclick: () => change((s) => {
+          if (!s.bag?.[name]) return false;
+          s.bag = { ...s.bag }; delete s.bag[name];
+          return `${name} dibuang`;
+        }) }, '🗑️')))) : ''));
   }
   async function wardrobe() {
     const mine = state.look[me] || {};
@@ -573,7 +581,7 @@ export function openWorld(place) {
     door += ((atDoor ? 1 : 0) - door) * Math.min(1, dt * 6);
     // hanya gambar yang dekat pemain supaya tetap ringan (benda besar selalu digambar)
     const night = phase === 'malam';
-    let boxes = [...worldBoxes(state, now, night, focus), ...landBoxes(now, night), ...houseBoxes(hidden, eye, door, night), ...parkBoxes(now), ...startPost(), ...fairBoxes(now, night, [self, ...(online ? [other] : [])].some((a) => a.emote?.swing)), ...bagBoxes(hitAt, now), ...mountainBoxes(now, night, focus)]
+    let boxes = [...worldBoxes(state, now, night, focus), ...landBoxes(now, night), ...houseBoxes(hidden, eye, door, night), ...parkBoxes(now), ...startPost(), ...fairBoxes(now, night, [self, ...(online ? [other] : [])].some((a) => a.emote?.swing)), ...bagBoxes(hitAt, now), ...mountainBoxes(now, night, focus), ...coastBoxes(now, focus), ...heldFishBoxes(self, heightAt(self.x, self.z), now)]
       .filter((b) => b[1] > 7 || b[3] > 8 || b[5] > 8 || Math.hypot(b[0] - focus.x, b[2] - focus.z) < 36)
       .filter((b) => !blocksView(b, eye, focus)).concat(farBoxes(focus, night));
     const at_ = (list, x, z) => { const y = heightAt(x, z); return y ? list.map((b) => [b[0], b[1] + y, ...b.slice(2)]) : list; };

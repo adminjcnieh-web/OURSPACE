@@ -147,12 +147,13 @@ function manta(list, at, t) {
   for (const s of [-1, 1]) { b.put([s * 1.3, f * .4, -.1], 1.9, .18, 1.3, '#475569'); b.put([s * 2.5, f * 1.05, -.35], 1.4, .12, .7, '#475569'); b.put([s * .45, 0, 1.15], .22, .2, .55, '#334155'); b.put([s * .5, .18, .7], .16, .16, .16, '#0f172a'); }
   b.put([0, 0, -1.9], .12, .12, 2.2, '#334155');
 }
-function shark(list, at, t) {
-  const b = headed(list, at, t), w = Math.sin(t * 4);
-  b.put([0, 0, 0], 1.3, 1.2, 3.4, '#94a3b8'); b.put([0, -.3, .2], 1.1, .7, 3, '#f8fafc'); b.put([0, .9, -.1], .16, 1.1, .9, '#64748b', CONE);
-  b.put([w * .3, 0, -2], .6, .6, 1.4, '#94a3b8'); b.put([w * .6, .25, -2.8], .12, 1.5, .7, '#64748b');
-  for (const s of [-1, 1]) { b.put([s * .85, -.35, .4], 1.1, .12, .55, '#64748b'); b.put([s * .42, .2, 1.45], .22, .24, .18, '#0f172a'); b.put([s * .46, .27, 1.52], .08, .08, .08, '#ffffff', BALL, 1); b.put([s * .42, -.1, 1.45], .24, .14, .14, '#fda4af'); }
-  b.put([0, -.28, 1.66], .5, .1, .16, '#be123c');
+function shark(list, at, t, scale = 1) {
+  const b = headed(list, at, t), w = Math.sin(t * 4), s1 = scale;
+  const P = (p, sx, sy, sz, hex, shape, glow) => b.put(p.map((v) => v * s1), sx * s1, sy * s1, sz * s1, hex, shape, glow);
+  P([0, 0, 0], 1.3, 1.2, 3.4, '#94a3b8'); P([0, -.3, .2], 1.1, .7, 3, '#f8fafc'); P([0, .9, -.1], .16, 1.1, .9, '#64748b', CONE);
+  P([w * .3, 0, -2], .6, .6, 1.4, '#94a3b8'); P([w * .6, .25, -2.8], .12, 1.5, .7, '#64748b');
+  for (const s of [-1, 1]) { P([s * .85, -.35, .4], 1.1, .12, .55, '#64748b'); P([s * .42, .2, 1.45], .22, .24, .18, '#0f172a'); P([s * .46, .27, 1.52], .08, .08, .08, '#ffffff', BALL, 1); P([s * .42, -.1, 1.45], .24, .14, .14, '#fda4af'); }
+  P([0, -.28, 1.66], .5, .1, .16, '#be123c');
 }
 function octopus(list, x, y, z, hex, t, i) {
   const b = rig(list, x, y + Math.abs(Math.sin(t * 2 + i)) * .5, z, orient(Math.sin(t * .6 + i) * .6));
@@ -185,7 +186,7 @@ export function residents(list, t, eye) {
   const near = (x, z, d = 46) => Math.hypot(x - eye[0], z - eye[2]) < d;
   const move = (draw, at, ...more) => { const p = at(t); if (near(p[0], p[2])) draw(list, at, t, ...more); };
   move(manta, path(10, 10, 34, .07, 9, 0)); move(manta, path(-30, -46, 20, -.09, 8, 2)); move(manta, path(46, 36, 24, .08, 10, 4));
-  move(shark, path(-20, 20, 46, .06, 5, 1)); move(shark, path(30, -40, 30, -.07, 6.5, 3));
+  move(shark, path(-20, 20, 46, .06, 5, 1)); move(shark, path(30, -40, 30, -.07, 6.5, 3)); move(shark, path(-50, -70, 20, .04, 7, 5), 2.1);
   move(mermaid, path(...PALACE, 17, .16, 5, 0), '#ef4444', '#2dd4bf', 0); move(mermaid, path(...PALACE, 13, -.2, 8, 3), '#7c3aed', '#38bdf8', 1); move(mermaid, path(...GARDEN, 11, .13, 5.5, 2), '#f59e0b', '#a78bfa', 2);
   [[PARTY[0], PARTY[1], '#a855f7'], [-34, 18, '#f97316'], [58, -36, '#ec4899'], [-66, 24, '#14b8a6']].forEach(([x, z, c], i) => { if (near(x, z)) octopus(list, x, floorY(x, z) + .2, z, c, t, i); });
   for (let i = 0; i < 14; i++) { const [cx, cz] = [PARTY, GARDEN, FOREST, KELP][i % 4], x = cx + Math.cos(i * 2.3) * 9, z = cz + Math.sin(i * 2.3) * 9; if (near(x, z, 32)) seahorse(list, x, 3 + (i % 3), z, ['#facc15', '#fb7185', '#f97316', '#c084fc'][i % 4], t, i); }

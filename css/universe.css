@@ -266,3 +266,8 @@ body:has(.viewer.world) #toasts { z-index: 50; }
 .update-card p{font-size:.88rem;opacity:.85}
 .update-icon{font-size:2.2rem}
 .update-later{background:none;border:0;color:#c4b5fd;padding:6px}
+
+/* hapus item di tas */
+.bag-items p{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.bag-del{background:none;border:0;font-size:1rem;opacity:.75;padding:2px 6px}
+.bag-del:active{opacity:1}

@@ -256,12 +256,14 @@ export function openRace(back) {
   }
 
   const key = (e) => { if (e.code === 'ArrowLeft' || e.code === 'KeyA') hold.left = e.type === 'keydown'; if (e.code === 'ArrowRight' || e.code === 'KeyD') hold.right = e.type === 'keydown'; };
-  addEventListener('keydown', key); addEventListener('keyup', key);
+  const liftRace = () => { hold.left = hold.right = false; };
+  addEventListener('keydown', key); addEventListener('keyup', key); addEventListener('blur', liftRace);
+  root.addEventListener('contextmenu', (e) => e.preventDefault());
   raf = requestAnimationFrame((t) => { last = t; step(t); });
   function close() {
     cancelAnimationFrame(raf);
     offs.forEach((off) => off()); soundStop();
-    removeEventListener('keydown', key); removeEventListener('keyup', key);
+    removeEventListener('keydown', key); removeEventListener('keyup', key); removeEventListener('blur', liftRace);
     engine.destroy();
     leaveFull();
     root.remove();
