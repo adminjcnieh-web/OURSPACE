@@ -80,6 +80,7 @@ export function openWorld(place) {
       const p = s.data();
       if (!p) return;
       other.tx = p.x; other.tz = p.z; other.r = p.r; other.seen = p.at;
+      other.hold = p.h ? { id: p.h.id, kg: p.h.kg, pinned: true } : null;
       if (!p.e) { other.emote = null; other.stamp = ''; }
       // pakai jam HP ini supaya animasi pasangan tetap jalan walau jam kedua HP beda
       const stamp = p.e && `${p.e.at}${p.e.k}${p.e.bite || ''}`;
@@ -451,6 +452,13 @@ export function openWorld(place) {
     setTimeout(() => card.remove(), rank === 'biasa' ? 3500 : 7000);
   }
 
+  function toggleHold(fish, d) {
+    const already = self.hold?.pinned && self.hold.id === fish.id;
+    self.hold = already ? null : { id: fish.id, kg: d.kg, pinned: true };
+    sentAt = 0; sent = '';
+    sfx(already ? 'lepas' : 'ikan');
+    navigator.vibrate?.(already ? 20 : 50);
+  }
   function shop() {
     const m = modal('🛒 Hias rumah', h('div.menu', {}, Object.entries(FURNITURE).map(([id, [label, cost]]) => h('button', {
       onclick: () => run(async () => {
@@ -468,11 +476,13 @@ export function openWorld(place) {
     const items = Object.entries(state.bag), dex = state.dex || {}, now = season();
     const cards = FISH.map((fish) => {
       const d = dex[fish.id], art = h('div.art'); art.innerHTML = fishSVG(fish, d?.muts.includes('pelangi') ? ['pelangi'] : [], !d);
-      return h('div.dex', {}, art, h('b', {}, d ? fish.name : '???'), h('small', {}, `1 dari ${fish.odds.toLocaleString('id')}`),
-        d ? h('small', {}, `×${d.n} · ${d.kg} kg ${d.muts.map((m) => MUTS[m][3]).join('')}`) : '');
+      const held = !!(d && self.hold?.pinned && self.hold.id === fish.id);
+      return h('div.dex', { class: held ? 'held' : '', onclick: d ? () => { toggleHold(fish, d); m.close(); } : null },
+        art, h('b', {}, d ? fish.name : '???'), h('small', {}, `1 dari ${fish.odds.toLocaleString('id')}`),
+        d ? h('small', {}, `×${d.n} · ${d.kg} kg ${d.muts.map((m) => MUTS[m][3]).join('')}${held ? ' · 🖐️ dipegang' : ''}`) : '');
     });
-    modal('🎒 Koleksi berdua', h('div', {}, h('p', {}, `📖 Buku ikan ${Object.keys(dex).length}/${FISH.length}`),
-      h('p.muted', {}, `${now.name}: ikan bisa jadi ${MUTS[now.mut][0]} (${now.left} menit lagi ganti musim)`), h('div.dex-grid', {}, cards),
+    const m = modal('🎒 Koleksi berdua', h('div', {}, h('p', {}, `📖 Buku ikan ${Object.keys(dex).length}/${FISH.length}`),
+      h('p.muted', {}, `${now.name}: ikan bisa jadi ${MUTS[now.mut][0]} (${now.left} menit lagi ganti musim) · pencet ikan buat pegang/taruh`), h('div.dex-grid', {}, cards),
       items.length ? h('div.bag-items', {}, items.map(([name, n]) => h('p', {}, h('span', {}, `${name} × ${n}`),
         h('button.bag-del', { 'aria-label': `Buang ${name}`, onclick: () => change((s) => {
           if (!s.bag?.[name]) return false;
@@ -544,7 +554,7 @@ export function openWorld(place) {
     const spot = `${self.x.toFixed(1)},${self.z.toFixed(1)}`;
     if ((spot !== sent && now - sentAt > 700) || now - sentAt > 20000) {
       sent = spot; sentAt = now;
-      setDoc(posRef(me), { x: +self.x.toFixed(2), z: +self.z.toFixed(2), r: +self.r.toFixed(2), at: Date.now(), ...(self.emote && { e: self.emote }) }).catch(() => {});
+      setDoc(posRef(me), { x: +self.x.toFixed(2), z: +self.z.toFixed(2), r: +self.r.toFixed(2), at: Date.now(), ...(self.emote && { e: self.emote }), ...(self.hold?.pinned && { h: { id: self.hold.id, kg: self.hold.kg } }) }).catch(() => {});
     }
     const online = Date.now() - other.seen < 45000;
     if (online && other.tx !== null) {
@@ -581,7 +591,7 @@ export function openWorld(place) {
     door += ((atDoor ? 1 : 0) - door) * Math.min(1, dt * 6);
     // hanya gambar yang dekat pemain supaya tetap ringan (benda besar selalu digambar)
     const night = phase === 'malam';
-    let boxes = [...worldBoxes(state, now, night, focus), ...landBoxes(now, night), ...houseBoxes(hidden, eye, door, night), ...parkBoxes(now), ...startPost(), ...fairBoxes(now, night, [self, ...(online ? [other] : [])].some((a) => a.emote?.swing)), ...bagBoxes(hitAt, now), ...mountainBoxes(now, night, focus), ...coastBoxes(now, focus), ...heldFishBoxes(self, heightAt(self.x, self.z), now)]
+    let boxes = [...worldBoxes(state, now, night, focus), ...landBoxes(now, night), ...houseBoxes(hidden, eye, door, night), ...parkBoxes(now), ...startPost(), ...fairBoxes(now, night, [self, ...(online ? [other] : [])].some((a) => a.emote?.swing)), ...bagBoxes(hitAt, now), ...mountainBoxes(now, night, focus), ...coastBoxes(now, focus), ...heldFishBoxes(self, heightAt(self.x, self.z), now), ...(online ? heldFishBoxes(other, heightAt(other.x, other.z), now) : [])]
       .filter((b) => b[1] > 7 || b[3] > 8 || b[5] > 8 || Math.hypot(b[0] - focus.x, b[2] - focus.z) < 36)
       .filter((b) => !blocksView(b, eye, focus)).concat(farBoxes(focus, night));
     const at_ = (list, x, z) => { const y = heightAt(x, z); return y ? list.map((b) => [b[0], b[1] + y, ...b.slice(2)]) : list; };

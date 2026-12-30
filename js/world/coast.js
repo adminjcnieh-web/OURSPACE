@@ -35,11 +35,11 @@ function bigShark(list, t) {
 }
 
 // ikan yang baru ditangkap, dipegang di tangan sebentar (organik, bukan kotak kaku kayak emoji dulu)
-export function heldFishBoxes(self, groundY, now) {
-  const hold = self.hold;
-  if (!hold || Date.now() > hold.until) return [];
-  const t = now / 1000, r = self.r || 0;
-  const hx = self.x + Math.sin(r) * .55 + Math.cos(r) * .4, hz = self.z + Math.cos(r) * .55 - Math.sin(r) * .4;
+export function heldFishBoxes(holder, groundY, now) {
+  const hold = holder.hold;
+  if (!hold || (!hold.pinned && Date.now() > hold.until)) return [];
+  const t = now / 1000, r = holder.r || 0;
+  const hx = holder.x + Math.sin(r) * .55 + Math.cos(r) * .4, hz = holder.z + Math.cos(r) * .55 - Math.sin(r) * .4;
   const hy = groundY + 1.15 + Math.sin(t * 2) * .03;
   const size = Math.max(.55, Math.min(1.5, .5 + hold.kg / 6));
   const list = [];
