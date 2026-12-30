@@ -94,6 +94,6 @@ export function coastBoxes(now, focus) {
 
 export function dolphinNear(x, z, now) {
   const p = dolphinAt(now / 1000);
-  return Math.hypot(x - p[0], z - p[2]) < 6;
+  return Math.hypot(x - p[0], z - p[2]) < 15; // digedein biar gampang manggil naik, gak perlu pas-pasan nunggu lewat
 }
 export { dolphinAt };
