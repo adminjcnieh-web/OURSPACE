@@ -101,12 +101,19 @@ export function worldBoxes(state, time, night, sky) {
 }
 
 export const LOOKS = {
-  shirt: ['#ec4899', '#3b82f6', '#22c55e', '#a855f7', '#f97316', '#111827', '#ffffff'],
-  hair: ['#3b2314', '#111111', '#f59e0b', '#ef4444', '#8b5cf6', '#f9a8d4'],
-  pants: ['#1e3a8a', '#374151', '#7c2d12', '#be185d'],
-  hat: ['tidak', 'topi', 'mahkota', 'pita'],
+  shirt: ['#ec4899', '#3b82f6', '#22c55e', '#a855f7', '#f97316', '#111827', '#ffffff', '#f43f5e', '#06b6d4', '#eab308', '#10b981', '#6366f1', '#fb7185', '#78350f'],
+  hair: ['#3b2314', '#111111', '#f59e0b', '#ef4444', '#8b5cf6', '#f9a8d4', '#ffffff', '#6b7280', '#0ea5e9', '#16a34a'],
+  pants: ['#1e3a8a', '#374151', '#7c2d12', '#be185d', '#111827', '#065f46', '#78716c', '#9333ea'],
+  hat: ['tidak', 'topi', 'mahkota', 'pita', 'kacamata', 'bando bunga', 'topi pantai', 'topi santa'],
 };
 export const lookNumber = (look, key, fallback) => LOOKS[key][look?.[key] ?? fallback] || LOOKS[key][0];
+// geser terang/gelap warna hex, buat aksen kerah/manset biar baju gak polos rata
+export const shade = (hex, amt) => {
+  const n = parseInt(hex.slice(1), 16) || 0;
+  const clamp = (v) => Math.max(0, Math.min(255, v));
+  const r = clamp(((n >> 16) & 255) + amt), g = clamp(((n >> 8) & 255) + amt), b = clamp((n & 255) + amt);
+  return `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+};
 
 export function avatarBoxes(a, look, second, time) {
   const t = time / 1000;
@@ -145,20 +152,25 @@ export function avatarBoxes(a, look, second, time) {
     part(-.145, 1.795, .445, .045, .05, .03, '#ffffff', BALL, 1), part(.195, 1.795, .445, .045, .05, .03, '#ffffff', BALL, 1),
     part(0, 1.55, .41, .18, .06, .06, '#be123c', BALL),
   ];
+  const trim = shade(shirt, -45); // warna kerah/manset lebih gelap dikit, biar baju gak polos rata
   if (boy) list.push( // jaket terbuka, kaos putih, rambut jambul
-    part(0, .98, 0, .78, .74, .48, shirt), part(0, 1.32, 0, .86, .26, .52, shirt, BALL),
+    part(0, .98, 0, .78, .74, .48, shirt), part(0, 1.32, 0, .86, .26, .52, shirt, BALL), part(0, 1.4, 0, .9, .1, .56, trim, BALL),
     part(0, 1, .245, .24, .66, .02, '#ffffff'), part(0, .62, 0, .72, .14, .46, '#111827'),
     part(-.17, 1.9, .41, .2, .05, .05, hair), part(.17, 1.9, .41, .2, .05, .05, hair),
     part(0, 2.08, -.07, .94, .48, .88, hair, BALL), part(0, 1.84, -.24, .88, .6, .52, hair, BALL),
     part(.08, 2.27, .2, .62, .26, .44, hair, BALL), part(.22, 2.34, .28, .34, .2, .3, hair, BALL));
   else list.push( // gaun dan rambut panjang
-    part(0, 1, 0, .66, .66, .5, shirt, TUBE), part(0, 1.3, 0, .68, .26, .5, shirt, BALL), part(0, .66, 0, 1.02, .46, .86, shirt, CONE),
+    part(0, 1, 0, .66, .66, .5, shirt, TUBE), part(0, 1.3, 0, .68, .26, .5, shirt, BALL), part(0, 1.4, 0, .72, .09, .54, trim, BALL), part(0, .66, 0, 1.02, .46, .86, shirt, CONE), part(0, .28, 0, 1.08, .1, .92, trim, CONE),
     part(0, 2.01, -.09, 1.02, .66, .94, hair, BALL), part(0, 1.6, -.27, 1, 1.12, .52, hair, BALL),
     part(-.3, 1.6, .35, .16, .09, .08, '#fb7185', BALL), part(.3, 1.6, .35, .16, .09, .08, '#fb7185', BALL));
   const hat = LOOKS.hat[look?.hat || 0];
   if (hat === 'topi') list.push(part(0, 2.28, -.06, .86, .42, .82, '#2563eb', BALL), part(0, 2.2, .42, .56, .08, .42, '#1d4ed8', TUBE));
   if (hat === 'mahkota') list.push(part(0, 2.34, 0, .56, .18, .56, '#facc15', TUBE, .35), ...[[-.2, 0], [.2, 0], [0, .2], [0, -.2]].map(([x, z]) => part(x, 2.53, z, .18, .26, .18, '#facc15', CONE, .35)));
   if (hat === 'pita') list.push(part(.26, 2.3, .06, .34, .3, .18, '#f43f5e', BALL), part(.55, 2.3, .06, .3, .27, .16, '#fb7185', BALL), part(.4, 2.3, .14, .14, .14, .1, '#ffffff', BALL));
+  if (hat === 'kacamata') list.push(part(-.17, 1.79, .46, .17, .13, .03, '#111827', BALL, .2), part(.17, 1.79, .46, .17, .13, .03, '#111827', BALL, .2), part(0, 1.79, .46, .08, .04, .03, '#111827'));
+  if (hat === 'bando bunga') for (const [x, z] of [[-.3, .1], [0, .3], [.3, .1], [-.15, -.1], [.15, -.1]]) list.push(part(x, 2.25, z, .14, .14, .1, '#f472b6', BALL, .3), part(x, 2.27, z, .05, .05, .06, '#fde047', BALL));
+  if (hat === 'topi pantai') list.push(part(0, 2.22, 0, 1.15, .07, 1.15, '#fde68a', TUBE), part(0, 2.36, -.04, .76, .34, .72, '#fef3c7', BALL), part(0, 2.26, 0, 1.17, .04, 1.17, '#f59e0b', TUBE));
+  if (hat === 'topi santa') list.push(part(0, 2.22, -.02, .9, .4, .86, '#dc2626', CONE), part(0, 2.05, -.02, .94, .16, .9, '#ffffff', TUBE), part(.1, 2.58, .22, .2, .2, .2, '#ffffff', BALL));
   if (emote === 'love' || emote === 'hug') for (let i = 0; i < 6; i++) {
     const p = (age * .8 + i / 6) % 1;
     list.push(...heart(a.x + Math.sin(i * 2.1) * .7 * p, 2.5 + p * 1.6, a.z + Math.cos(i * 2.1) * .7 * p, .28 * (1 - p * .5)));

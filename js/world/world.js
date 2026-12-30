@@ -515,7 +515,13 @@ export function openWorld(place) {
   }
   async function wardrobe() {
     const mine = state.look[me] || {};
-    const names = { gender: ['Cowok', 'Cewek'], shirt: ['Pink', 'Biru', 'Hijau', 'Ungu', 'Oranye', 'Hitam', 'Putih'], hair: ['Cokelat', 'Hitam', 'Pirang', 'Merah', 'Ungu', 'Pink'], pants: ['Biru tua', 'Abu', 'Cokelat', 'Pink tua'], hat: LOOKS.hat };
+    const names = {
+      gender: ['Cowok', 'Cewek'],
+      shirt: ['Pink', 'Biru', 'Hijau', 'Ungu', 'Oranye', 'Hitam', 'Putih', 'Merah', 'Toska', 'Kuning', 'Hijau tosca', 'Indigo', 'Salem', 'Cokelat'],
+      hair: ['Cokelat', 'Hitam', 'Pirang', 'Merah', 'Ungu', 'Pink', 'Putih', 'Abu', 'Biru', 'Hijau'],
+      pants: ['Biru tua', 'Abu', 'Cokelat', 'Pink tua', 'Hitam', 'Hijau tua', 'Krem', 'Ungu'],
+      hat: LOOKS.hat,
+    };
     const label = { gender: 'Karakter', shirt: 'Baju', hair: 'Rambut', pants: 'Celana', hat: 'Aksesori' };
     const v = await form('👕 Dandani avatarmu', Object.keys(label).map((k) => ({
       name: k, label: label[k], options: names[k].map((n, i) => [String(i), n]), value: String(mine[k] ?? (['gender', 'shirt', 'hair'].includes(k) ? Number(second) : 0)),
