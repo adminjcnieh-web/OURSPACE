@@ -2,12 +2,15 @@
 // Dibangun pakai rig yang sama dengan animasi renang (tubuh melengkung, bukan kotak kaku).
 import { rgb, CUBE, BALL, CONE } from './engine.js';
 import { rig, orient, Rz } from './swim.js';
+import { FISH } from './fishing.js';
 
 const box = (x, y, z, sx, sy, sz, hex, shape = BALL, glow = 0) => [x, y, z, sx, sy, sz, rgb(hex), 0, shape, glow];
 const CENTER = [10, 74]; // dekat ujung dermaga, biar sering kelihatan dari pantai
+const SEA = -4; // permukaan air laut di sini (lihat heightAt/land.js), bukan 0 — biar renangnya di air, bukan ngambang
 
 function dolphinAt(t) {
-  return [CENTER[0] + Math.sin(t * .3) * 22, 1.2 + Math.max(0, Math.sin(t * .9)) * 3.2, CENTER[1] + Math.sin(t * .14) * 7];
+  const jump = Math.max(0, Math.sin(t * .9)); // 0 pas nyelam, loncat ke atas air sesekali
+  return [CENTER[0] + Math.sin(t * .3) * 22, SEA + .4 + jump * 2.6, CENTER[1] + Math.sin(t * .14) * 7];
 }
 function pinkDolphin(list, t) {
   const p = dolphinAt(t), q = dolphinAt(t + .15);
@@ -21,7 +24,7 @@ function pinkDolphin(list, t) {
 }
 
 function sharkAt(t) {
-  return [CENTER[0] + Math.sin(t * .09) * 40, .2 + Math.sin(t * .4) * .3, CENTER[1] + 20 + Math.sin(t * .05) * 12];
+  return [CENTER[0] + Math.sin(t * .09) * 40, SEA + .5 + Math.sin(t * .4) * .3, CENTER[1] + 20 + Math.sin(t * .05) * 12];
 }
 function bigShark(list, t) {
   const p = sharkAt(t), q = sharkAt(t + .2);
@@ -44,7 +47,7 @@ export function heldFishBoxes(holder, groundY, now) {
   const size = Math.max(.55, Math.min(1.5, .5 + hold.kg / 6));
   const list = [];
   const b = rig(list, hx, hy, hz, orient(r + Math.PI / 2, .25, Math.sin(t * 6) * .12));
-  const col = ['#fb7185', '#60a5fa', '#fbbf24', '#34d399', '#a78bfa'][hold.id?.length % 5 || 0];
+  const col = FISH.find((f) => f.id === hold.id)?.color || '#60a5fa';
   b.bone([0, 0, .5 * size], [0, 0, -.35 * size], .26 * size, col);
   b.put([0, 0, .55 * size], .3 * size, .28 * size, .32 * size, col);
   for (const s of [-1, 1]) b.put([s * .14 * size, .05 * size, .68 * size], .05 * size, .05 * size, .04 * size, '#111827');

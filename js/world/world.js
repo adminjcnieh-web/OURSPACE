@@ -484,11 +484,16 @@ export function openWorld(place) {
     const m = modal('🎒 Koleksi berdua', h('div', {}, h('p', {}, `📖 Buku ikan ${Object.keys(dex).length}/${FISH.length}`),
       h('p.muted', {}, `${now.name}: ikan bisa jadi ${MUTS[now.mut][0]} (${now.left} menit lagi ganti musim) · pencet ikan buat pegang/taruh`), h('div.dex-grid', {}, cards),
       items.length ? h('div.bag-items', {}, items.map(([name, n]) => h('p', {}, h('span', {}, `${name} × ${n}`),
-        h('button.bag-del', { 'aria-label': `Buang ${name}`, onclick: () => change((s) => {
-          if (!s.bag?.[name]) return false;
-          s.bag = { ...s.bag }; delete s.bag[name];
-          return `${name} dibuang`;
-        }) }, '🗑️')))) : ''));
+        h('button.bag-del', {
+          'aria-label': `Buang ${name}`, onclick: () => run(async () => {
+            await change((s) => {
+              if (!s.bag?.[name]) return false;
+              s.bag = { ...s.bag }; delete s.bag[name];
+              return `${name} dibuang`;
+            });
+            m.close(); bag(); // buka ulang biar daftarnya langsung ke-update
+          }),
+        }, '🗑️')))) : ''));
   }
   async function wardrobe() {
     const mine = state.look[me] || {};

@@ -1,8 +1,10 @@
 // Peringatan update: bandingkan versi yang sedang jalan di HP ini dengan version.json di server.
-// Setiap rilis: naikkan angka di sini DAN di version.json.
+// PENTING tiap rilis: angka di sini HARUS sama persis dengan angka "v" di version.json
+// (dan idealnya juga sama dengan angka v-NN di CACHE pada sw.js), kalau lupa disamain,
+// pop-up ini bakal muncul terus walau sudah update (itu yang kemarin kejadian).
 import { h } from './utils.js';
 
-const VERSION = 25;
+const VERSION = 28;
 let box = null, later = false;
 
 async function refresh(button) {
