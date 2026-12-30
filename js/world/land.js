@@ -25,6 +25,9 @@ export const heightAt = (x, z) => {
 export const PIER = 9; // dermaga kayu di pantai (x), sampai z 70
 const onPier = (x, z) => Math.abs(x - PIER) < 1.3 && z > 56;
 export const clampLand = (x, z) => (x < -60 || (inMountain(x, z) && z <= 45) ? [Math.max(-146, x), Math.max(-55, Math.min(61, z))] : [Math.max(-60, Math.min(60, x)), Math.max(-55, Math.min(onPier(x, z) ? 69.5 : 62, z))]);
+// tiang lampion di dermaga: sekarang benar2 solid (dulu bisa ditembus), lompat (spasi) buat lewatin
+export const PIER_POSTS = [0, 1, 2, 3].flatMap((i) => [-1.55, 1.55].map((d) => [PIER + d, 60 + i * 3.3]));
+export const nearPierPost = (x, z) => PIER_POSTS.some(([px, pz]) => Math.hypot(x - px, z - pz) < .65);
 export const nearSea = (x, z) => x > -62 && z > 57.5;
 export const seaTarget = (x, z) => [x, 64.5];
 export const blockedLand = (x, z) => (x < -60 ? !mountWalkable(x, z) : (z > 61 && !onPier(x, z)) || (z > 37.6 && z < 47 && Math.abs(x) > 5.6)

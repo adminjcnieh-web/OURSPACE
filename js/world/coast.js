@@ -16,11 +16,17 @@ function pinkDolphin(list, t) {
   const p = dolphinAt(t), q = dolphinAt(t + .15);
   const yaw = Math.atan2(q[0] - p[0], q[2] - p[2]), pitch = Math.atan2(q[1] - p[1], Math.hypot(q[0] - p[0], q[2] - p[2]));
   const b = rig(list, p[0], p[1], p[2], orient(yaw, pitch)), beat = Math.sin(t * 5);
-  b.put([0, 0, 0], .9, .95, 2.3, '#fbcfe8'); b.put([0, -.18, .12], .76, .62, 1.95, '#fdf2f8');
-  b.put([0, .05, 1.2], .62, .64, .72, '#fbcfe8'); b.put([0, -.08, 1.65], .2, .18, .6, '#fce7f3');
-  b.put([0, .6, -.1], .1, .58, .48, '#f9a8d4', CONE);
-  for (const s of [-1, 1]) { b.put([s * .3, .12, 1.38], .11, .11, .11, '#1f2937'); b.put([s * .55, -.26, .35], .62, .09, .32, '#f9a8d4'); }
-  b.put([0, beat * .14, -1.28], .44, .44, .88, '#fbcfe8'); b.put([0, beat * .36, -1.8], 1.15, .09, .42, '#f9a8d4');
+  b.put([0, 0, 0], .88, .92, 2.1, '#fbcfe8'); b.put([0, -.18, .12], .74, .6, 1.8, '#fdf2f8');
+  b.put([0, .08, 1.28], .72, .74, .8, '#fbcfe8'); b.put([0, -.05, 1.78], .24, .2, .62, '#fce7f3'); // kepala digedein, lebih chubby/lucu
+  b.put([0, .55, -.1], .1, .5, .44, '#f9a8d4', CONE);
+  for (const s of [-1, 1]) {
+    b.put([s * .34, .18, 1.5], .17, .17, .1, '#ffffff'); // mata gede & bulat biar lucu
+    b.put([s * .36, .18, 1.56], .1, .1, .06, '#1f2937');
+    b.put([s * .39, .22, 1.59], .035, .035, .03, '#ffffff'); // kilau mata
+    b.put([s * .44, -.02, 1.3], .13, .08, .04, '#f472b6'); // pipi blush
+    b.put([s * .55, -.26, .35], .6, .09, .32, '#f9a8d4');
+  }
+  b.put([0, beat * .14, -1.2], .42, .42, .82, '#fbcfe8'); b.put([0, beat * .36, -1.7], 1.1, .09, .4, '#f9a8d4');
 }
 
 function sharkAt(t) {
@@ -35,6 +41,25 @@ function bigShark(list, t) {
   b.put([w * .4, -.3, -3.1], .9, .9, 2.1, '#94a3b8'); b.put([w * .8, -.1, -4.3], .16, 2, .95, '#64748b', CONE);
   for (const s of [-1, 1]) { b.put([s * 1.3, -.55, .6], 1.7, .18, .82, '#64748b'); b.put([s * .64, .1, 2.2], .3, .34, .22, '#0f172a'); b.put([s * .62, -.22, 2.2], .34, .16, .18, '#f8fafc'); }
   b.put([0, -.42, 2.5], .72, .14, .2, '#1e293b');
+}
+
+function whaleAt(t) {
+  const a = t * .045;
+  return [CENTER[0] + Math.cos(a) * 60, SEA - .3 + Math.sin(t * .25) * .6, CENTER[1] + 55 + Math.sin(a) * 30];
+}
+function blueWhale(list, t) {
+  const p = whaleAt(t), q = whaleAt(t + .3);
+  const yaw = Math.atan2(q[0] - p[0], q[2] - p[2]);
+  const b = rig(list, p[0], p[1], p[2], orient(yaw, 0)), w = Math.sin(t * .7);
+  b.put([0, -.2, .3], 2.6, 2.3, 6.8, '#3b82f6'); b.put([0, -1.1, .4], 2.1, 1.3, 6.1, '#bfdbfe');
+  b.put([0, .3, 4.3], 1.5, 1.4, 1.5, '#3b82f6'); // kepala bulat besar
+  b.put([0, 1.3, -.3], .18, 1.1, 1.6, '#2563eb', CONE); // sirip punggung kecil
+  b.put([w * .3, -.15, -4.2], 1.3, 1.2, 2.6, '#3b82f6'); b.put([w * .5, 0, -6.2], .2, 2.6, 1.3, '#2563eb', CONE);
+  for (const s of [-1, 1]) {
+    b.put([s * 1.8, -.3, 1], 2.2, .22, 1, '#2563eb');
+    b.put([s * .5, .55, 4.9], .14, .14, .09, '#0f172a');
+  }
+  b.put([0, 1.5, 4.5], .35, .35, .4, '#e0f2fe', CONE); // semburan air
 }
 
 // ikan yang baru ditangkap, dipegang di tangan sebentar (organik, bukan kotak kaku kayak emoji dulu)
@@ -63,5 +88,12 @@ export function coastBoxes(now, focus) {
   if (Math.hypot(focus.x - CENTER[0], focus.z - CENTER[1]) > 90) return list;
   pinkDolphin(list, t);
   bigShark(list, t);
+  blueWhale(list, t);
   return list;
 }
+
+export function dolphinNear(x, z, now) {
+  const p = dolphinAt(now / 1000);
+  return Math.hypot(x - p[0], z - p[2]) < 6;
+}
+export { dolphinAt };

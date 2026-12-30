@@ -114,7 +114,7 @@ export function avatarBoxes(a, look, second, time) {
   const emote = a.emote && age < ACTION_TIME[a.emote.k] ? a.emote.k : '';
   const bend = emote === 'plant' ? .26 + Math.abs(Math.sin(age * 6)) * .12 : emote === 'harvest' && age < .9 ? .34 : 0;
   const reach = ['plant', 'water', 'fish', 'catch'].includes(emote) || bend > 0;
-  const lift = emote === 'jump' && age < .8 ? Math.sin((age / .8) * Math.PI) * 1.3 : emote === 'dance' ? Math.abs(Math.sin(age * 9)) * .3 : 0;
+  const lift = emote === 'jump' && age < .8 ? Math.sin((age / .8) * Math.PI) * 2.3 : emote === 'dance' ? Math.abs(Math.sin(age * 9)) * .3 : 0;
   const r = a.r + (emote === 'dance' ? age * 7 : 0);
   const s = Math.sin(r), c = Math.cos(r);
   // langkah: fase mengikuti waktu, ayunan naik-turun halus saat mulai dan berhenti

@@ -7,7 +7,7 @@ import { petBoxes } from './creatures.js';
 import { houseBoxes, blocked, inside, HOUSE } from './house.js';
 import { actionBoxes } from './actions.js';
 import { createEngine } from './engine.js';
-import { heightAt, clampLand, PLACES, RIDE_TIME, landBoxes, blockedLand, nearSea, ridePos, gondola, heartSpots, blocksView, farBoxes, WHEEL, HILL, SWING, BED, sleepBoxes } from './land.js';
+import { heightAt, clampLand, PLACES, RIDE_TIME, landBoxes, blockedLand, nearSea, nearPierPost, ridePos, gondola, heartSpots, blocksView, farBoxes, WHEEL, HILL, SWING, BED, sleepBoxes } from './land.js';
 import { inPool, SLIDE, BAG, POOL, parkBoxes, swimmerBoxes, slidePos, splash, bagBoxes } from './fun.js';
 import { sendPush } from '../notifications/notifications.js';
 import { openRace, startPost } from './race.js';
@@ -23,7 +23,7 @@ import { sfx, ambience, soundStart, soundStop, soundOn, toggleSound } from './so
 import { createSky } from './stargaze.js';
 import { startTalk } from './talk.js';
 import { worldBoxes, avatarBoxes, sitBoxes, lookNumber, heart, LIGHTS, phaseOf, FOUNTAIN, SPOTS, POND, FURNITURE, LOOKS } from './scene.js';
-import { coastBoxes, heldFishBoxes } from './coast.js';
+import { coastBoxes, heldFishBoxes, dolphinNear, dolphinAt } from './coast.js';
 
 const GATE = [20, 52]; // gerbang balap di pantai
 const FLOWERS = ['🌷 Tulip', '🌻 Matahari', '💐 Lavender', '🌹 Mawar', '🌸 Sakura', '🤍 Melati', '🪻 Anggrek'];
@@ -322,6 +322,10 @@ export function openWorld(place) {
   function choices() {
     if (asleep(me)) return [];
     if (sliding() >= 0) return [];
+    if (self.dride) return [['✋ Turun dari lumba-lumba', () => { self.dride = null; sentAt = 0; sent = ''; }]];
+    if (nearSea(self.x, self.z) && dolphinNear(self.x, self.z, Date.now()) && !fishing) {
+      return [['🐬 Naik lumba-lumba', () => { self.dride = { until: Date.now() + 18000 }; sentAt = 0; sent = ''; sfx('lumba'); }]];
+    }
     if (near(BAG, 2.6)) return [['🥊 Pukul mantan', punch]];
     if (inPool(self.x, self.z)) return [['🪜 Naik dari kolam', climb]];
     if (near(SLIDE.ladder, 3)) return [['🛝 Meluncur!', slide], ...(poolEdge() < 2.4 ? [['🏊 Renang', dive]] : [])];
@@ -472,17 +476,30 @@ export function openWorld(place) {
       }),
     }, `${label} — ${id in state.furn ? (state.furn[id] ? 'simpan' : 'pasang') : `${cost} 🪙`}`))));
   }
-  function bag() {
-    const items = Object.entries(state.bag), dex = state.dex || {}, now = season();
+  // 📖 Buku Ikan: ensiklopedia semua jenis ikan (termasuk yang belum ketangkap, tanda "???"). Cuma info, gak bisa dipegang dari sini.
+  function fishBook() {
+    const dex = state.dex || {}, now = season();
     const cards = FISH.map((fish) => {
       const d = dex[fish.id], art = h('div.art'); art.innerHTML = fishSVG(fish, d?.muts.includes('pelangi') ? ['pelangi'] : [], !d);
-      const held = !!(d && self.hold?.pinned && self.hold.id === fish.id);
-      return h('div.dex', { class: held ? 'held' : '', onclick: d ? () => { toggleHold(fish, d); m.close(); } : null },
-        art, h('b', {}, d ? fish.name : '???'), h('small', {}, `1 dari ${fish.odds.toLocaleString('id')}`),
-        d ? h('small', {}, `×${d.n} · ${d.kg} kg ${d.muts.map((m) => MUTS[m][3]).join('')}${held ? ' · 🖐️ dipegang' : ''}`) : '');
+      return h('div.dex', {}, art, h('b', {}, d ? fish.name : '???'), h('small', {}, `1 dari ${fish.odds.toLocaleString('id')}`),
+        d ? h('small', {}, `×${d.n} · ${d.kg} kg ${d.muts.map((m) => MUTS[m][3]).join('')}`) : '');
     });
-    const m = modal('🎒 Koleksi berdua', h('div', {}, h('p', {}, `📖 Buku ikan ${Object.keys(dex).length}/${FISH.length}`),
-      h('p.muted', {}, `${now.name}: ikan bisa jadi ${MUTS[now.mut][0]} (${now.left} menit lagi ganti musim) · pencet ikan buat pegang/taruh`), h('div.dex-grid', {}, cards),
+    modal('📖 Buku Ikan', h('div', {}, h('p', {}, `Terkumpul ${Object.keys(dex).length}/${FISH.length}`),
+      h('p.muted', {}, `${now.name}: ikan bisa jadi ${MUTS[now.mut][0]} (${now.left} menit lagi ganti musim)`), h('div.dex-grid', {}, cards)));
+  }
+  // 🎒 Tas: cuma yang BENERAN kita punya — ikan hasil tangkapan (bisa dipegang) + barang (bisa dibuang).
+  function bag() {
+    const items = Object.entries(state.bag), dex = state.dex || {};
+    const mine = FISH.filter((fish) => dex[fish.id]);
+    const cards = mine.map((fish) => {
+      const d = dex[fish.id], art = h('div.art'); art.innerHTML = fishSVG(fish, d.muts.includes('pelangi') ? ['pelangi'] : []);
+      const held = !!(self.hold?.pinned && self.hold.id === fish.id);
+      return h('div.dex', { class: held ? 'held' : '', onclick: () => { toggleHold(fish, d); m.close(); } },
+        art, h('b', {}, fish.name), h('small', {}, `×${d.n} · ${d.kg} kg ${d.muts.map((mm) => MUTS[mm][3]).join('')}${held ? ' · 🖐️ dipegang' : ''}`));
+    });
+    const m = modal('🎒 Tas berdua', h('div', {},
+      h('p.muted', {}, mine.length ? 'Pencet ikan buat pegang/taruh di tangan' : 'Belum ada ikan yang ditangkap'),
+      h('div.dex-grid', {}, cards),
       items.length ? h('div.bag-items', {}, items.map(([name, n]) => h('p', {}, h('span', {}, `${name} × ${n}`),
         h('button.bag-del', {
           'aria-label': `Buang ${name}`, onclick: () => run(async () => {
@@ -493,7 +510,8 @@ export function openWorld(place) {
             });
             m.close(); bag(); // buka ulang biar daftarnya langsung ke-update
           }),
-        }, '🗑️')))) : ''));
+        }, '🗑️')))) : '',
+      h('button.menu-link', { onclick: () => { m.close(); fishBook(); } }, `📖 Lihat Buku Ikan (ensiklopedia) · ${Object.keys(dex).length}/${FISH.length}`)));
   }
   async function wardrobe() {
     const mine = state.look[me] || {};
@@ -521,7 +539,8 @@ export function openWorld(place) {
     if (sliding() >= SLIDE.time) { // mendarat di kolam
       self.emote = null; self.x = SLIDE.end[0]; self.z = SLIDE.end[2]; sentAt = 0; sent = '';
     }
-    self.moving = !bed && sliding() < 0 && Math.hypot(ix, iy) > .15;
+    if (self.dride && Date.now() > self.dride.until) self.dride = null; // waktu naik lumba-lumba habis, turun otomatis
+    self.moving = !bed && !self.dride && sliding() < 0 && Math.hypot(ix, iy) > .15;
     let wx = 0, wz = 0; // arah yang diminta joystick
     if (self.moving) {
       if (stickId === null && !Object.values(keys).some(Boolean)) moveYaw = yaw;
@@ -535,8 +554,11 @@ export function openWorld(place) {
       const vx = self.vx, vz = self.vz;
       let x = self.x + vx * (inPool(self.x, self.z) ? 3.6 : 6.2) * dt, z = self.z + vz * (inPool(self.x, self.z) ? 3.6 : 6.2) * dt;
       [x, z] = clampLand(x, z);
+      // lompat (spasi/tombol ⤴️): badan terangkat tinggi sebentar, bisa lewatin tiang dermaga selagi di udara
+      const jumpAge = self.emote?.k === 'jump' ? (Date.now() - self.emote.at) / 1000 : 99;
+      const airborne = jumpAge < .8 ? Math.sin((jumpAge / .8) * Math.PI) * 2.3 : 0;
       const wet = (a, b) => Math.abs(a - POND.x) < POND.w / 2 && Math.abs(b - POND.z) < POND.d / 2;
-      const wall = (a, b) => blocked(a, b) || blockedLand(a, b) || fairBlocked(a, b) || inPool(a, b) !== inPool(self.x, self.z) || Math.hypot(a - FOUNTAIN[0], b - FOUNTAIN[1]) < 1.5;
+      const wall = (a, b) => blocked(a, b) || blockedLand(a, b) || fairBlocked(a, b) || inPool(a, b) !== inPool(self.x, self.z) || Math.hypot(a - FOUNTAIN[0], b - FOUNTAIN[1]) < 1.5 || (nearPierPost(a, b) && airborne < 1.1);
       // di gunung: tidak bisa memanjat tebing
       const cliff = (a, b) => (a < -60 || self.x < -60) && Math.abs(heightAt(a, b) - heightAt(self.x, self.z)) > .8;
       if (!wet(x, self.z) && !wall(x, self.z) && !cliff(x, self.z)) self.x = x;
@@ -575,7 +597,8 @@ export function openWorld(place) {
     const next = phaseOf(new Date().getHours());
     if (next !== phase) { phase = next; root.style.background = LIGHTS[phase].css; }
     const home = inside(self);
-    const up = riding(self) >= 0 ? ridePos(riding(self), second) : null;
+    const dp = self.dride ? dolphinAt(now / 1000) : null;
+    const up = riding(self) >= 0 ? ridePos(riding(self), second) : (dp ? { x: dp[0], y: dp[1] + 1, z: dp[2] } : null);
     if (bed) { yaw = 0; note.textContent = bed.night ? `🌙 Tidur sampai ${clock(bed.until)}` : `😴 Tidur siang, bangun ${clock(bed.until)}`; }
     else if (/^(🌙 Tidur|😴 Tidur siang)/.test(note.textContent)) note.textContent = '';
     const seated = self.emote?.k === 'sit';
@@ -620,6 +643,10 @@ export function openWorld(place) {
         if (e.food) boxes.push(...heart(a.x, 2.7 + Math.sin(now / 250) * .1, a.z, .3));
         const snack = e.snack && Date.now() - e.at < 20000 ? foodBoxes(at, e.snack, now, .25) : [];
         return boxes.push(...at_([...sitBoxes(at, look, isSecond, now, seat), ...snack], a.x, a.z));
+      }
+      if (a.dride) { // naik lumba-lumba pink di pantai
+        const p = dolphinAt(now / 1000), yaw = Math.atan2(dolphinAt(now / 1000 + .15)[0] - p[0], dolphinAt(now / 1000 + .15)[2] - p[2]);
+        return boxes.push(...sitBoxes({ ...a, x: p[0], z: p[2], r: yaw }, look, isSecond, now, p[1] + .85));
       }
       const age = riding(a);
       if (age < 0) return boxes.push(...at_([...avatarBoxes(a, look, isSecond, now), ...actionBoxes(a, now)], a.x, a.z));
