@@ -51,7 +51,7 @@ export function openWorld(place) {
   if (!engine) { leaveFull(); root.remove(); return toast('HP ini tidak mendukung 3D (WebGL).', 'error'); }
 
   const stateRef = ref('games', 'world'), posRef = (id) => ref('games', `pos_${id}`);
-  let state = fresh(), yaw = 0, raf = 0, last = 0, sentAt = 0, sent = '', buttons = '', fishing = null, closed = false;
+  let state = fresh(), yaw = 0, raf = 0, last = 0, sentAt = 0, sent = '', buttons = '', fishing = null, closed = false, bagSort = 'berat', bagQuery = '';
   const self = { x: second ? 1 : -1, z: 2, r: Math.PI, moving: false };
   const other = { x: second ? -1 : 1, z: 2, r: Math.PI, moving: false, tx: null, seen: 0 };
   const move = { x: 0, y: 0 };
@@ -74,7 +74,7 @@ export function openWorld(place) {
 
   let gifts = null, picked = 0;
   const offs = [
-    onSnapshot(stateRef, (s) => { state = { ...fresh(), ...s.data() }; label(); gifts?.check(state); }),
+    onSnapshot(stateRef, (s) => { state = { ...fresh(), ...s.data() }; label(); gifts?.check(state); refreshHotbar(); }),
     onSnapshot(ref('games', `sea_${partner}`), (s) => { const p = s.data(); diving = p && !p.gone ? p.at : 0; }),
     onSnapshot(posRef(partner), (s) => {
       const p = s.data();
@@ -443,9 +443,10 @@ export function openWorld(place) {
       return '';
     }));
   }
+  const rankOf = (fish) => (fish.odds >= 10000 ? 'mitos' : fish.odds >= 500 ? 'legenda' : fish.odds >= 60 ? 'langka' : 'biasa');
   function showCatch({ fish, muts, price, kg }) {
     root.querySelector('.w-catch:not(.w-gift)')?.remove();
-    const rank = fish.odds >= 10000 ? 'mitos' : fish.odds >= 500 ? 'legenda' : fish.odds >= 60 ? 'langka' : 'biasa';
+    const rank = rankOf(fish);
     const art = h('div.art'); art.innerHTML = fishSVG(fish, muts);
     const card = h('div.w-catch', { class: rank, onclick: () => card.remove() }, h('small', {}, rank.toUpperCase()), art,
       h('b', {}, `${muts.map((m) => MUTS[m][3]).join('')} ${fishTitle(fish, muts)}`),
@@ -462,6 +463,7 @@ export function openWorld(place) {
     sentAt = 0; sent = '';
     sfx(already ? 'lepas' : 'ikan');
     navigator.vibrate?.(already ? 20 : 50);
+    refreshHotbar();
   }
   function shop() {
     const m = modal('🛒 Hias rumah', h('div.menu', {}, Object.entries(FURNITURE).map(([id, [label, cost]]) => h('button', {
@@ -488,17 +490,25 @@ export function openWorld(place) {
       h('p.muted', {}, `${now.name}: ikan bisa jadi ${MUTS[now.mut][0]} (${now.left} menit lagi ganti musim)`), h('div.dex-grid', {}, cards)));
   }
   // 🎒 Tas: cuma yang BENERAN kita punya — ikan hasil tangkapan (bisa dipegang) + barang (bisa dibuang).
+  // Kartu dikasih warna sesuai rarity, bisa dicari/diurutin, + hotbar 1-5 buat ganti pegangan cepat tanpa buka Tas.
   function bag() {
     const items = Object.entries(state.bag), dex = state.dex || {};
-    const mine = FISH.filter((fish) => dex[fish.id]);
-    const cards = mine.map((fish) => {
+    let mine = FISH.filter((fish) => dex[fish.id] && fish.name.toLowerCase().includes(bagQuery.toLowerCase()));
+    if (bagSort === 'berat') mine = [...mine].sort((a, b) => dex[b.id].kg - dex[a.id].kg);
+    const isHeld = (fish) => self.hold?.pinned && self.hold.id === fish.id;
+    const card = (fish) => {
       const d = dex[fish.id], art = h('div.art'); art.innerHTML = fishSVG(fish, d.muts.includes('pelangi') ? ['pelangi'] : []);
-      const held = !!(self.hold?.pinned && self.hold.id === fish.id);
-      return h('div.dex', { class: held ? 'held' : '', onclick: () => { toggleHold(fish, d); m.close(); } },
-        art, h('b', {}, fish.name), h('small', {}, `×${d.n} · ${d.kg} kg ${d.muts.map((mm) => MUTS[mm][3]).join('')}${held ? ' · 🖐️ dipegang' : ''}`));
-    });
+      const held = isHeld(fish);
+      return h('div.dex', { class: `${rankOf(fish)}${held ? ' held' : ''}`, onclick: () => { toggleHold(fish, d); m.close(); } },
+        art, h('b', {}, fish.name), h('small', {}, `${d.kg} kg`), h('small', {}, `×${d.n} ${d.muts.map((mm) => MUTS[mm][3]).join('')}${held ? ' · 🖐️' : ''}`));
+    };
+    const cards = mine.map(card);
     const m = modal('🎒 Tas berdua', h('div', {},
-      h('p.muted', {}, mine.length ? 'Pencet ikan buat pegang/taruh di tangan' : 'Belum ada ikan yang ditangkap'),
+      h('div.bag-tools', {},
+        h('button', { class: bagSort === 'berat' ? 'on' : '', onclick: () => { bagSort = 'berat'; m.close(); bag(); } }, 'Berat'),
+        h('button', { class: bagSort === 'semua' ? 'on' : '', onclick: () => { bagSort = 'semua'; m.close(); bag(); } }, 'Semua'),
+        h('input', { placeholder: 'pencarian', value: bagQuery, oninput: (e) => { bagQuery = e.target.value; }, onchange: () => { m.close(); bag(); } })),
+      h('p.muted', {}, mine.length ? `Ikan: ${Object.keys(dex).length}/${FISH.length} · pencet ikan buat pegang/taruh` : 'Belum ada ikan yang ditangkap'),
       h('div.dex-grid', {}, cards),
       items.length ? h('div.bag-items', {}, items.map(([name, n]) => h('p', {}, h('span', {}, `${name} × ${n}`),
         h('button.bag-del', {
@@ -512,6 +522,20 @@ export function openWorld(place) {
           }),
         }, '🗑️')))) : '',
       h('button.menu-link', { onclick: () => { m.close(); fishBook(); } }, `📖 Lihat Buku Ikan (ensiklopedia) · ${Object.keys(dex).length}/${FISH.length}`)));
+  }
+  // hotbar 1-5 di bawah layar (selalu kelihatan selagi main, gak perlu buka Tas): ganti ikan yang dipegang sekali pencet
+  function refreshHotbar() {
+    root.querySelector('.w-hotbar')?.remove();
+    const dex = state.dex || {};
+    let mine = FISH.filter((fish) => dex[fish.id]);
+    if (bagSort === 'berat') mine = [...mine].sort((a, b) => dex[b.id].kg - dex[a.id].kg);
+    const slots = mine.slice(0, 5);
+    if (!slots.length) return;
+    root.append(h('div.w-hotbar', {}, slots.map((fish, i) => {
+      const d = dex[fish.id], held = self.hold?.pinned && self.hold.id === fish.id, art = h('div.art');
+      art.innerHTML = fishSVG(fish, []);
+      return h('button', { class: `${rankOf(fish)}${held ? ' on' : ''}`, onclick: () => toggleHold(fish, d) }, h('small', {}, i + 1), art);
+    })));
   }
   async function wardrobe() {
     const mine = state.look[me] || {};

@@ -71,15 +71,21 @@ export function createGifts({ root, change, getState, love }) {
     const gift = (state.gifts || []).find((g) => g.to === me && !g.seen && !shown.has(g.at));
     if (!gift || root.querySelector('.w-gift')) return;
     shown.add(gift.at);
-    const card = h('div.w-catch.w-gift.mitos', {}, h('small', {}, `HADIAH DARI ${nameOf(gift.from).toUpperCase()}`),
+    let closing = false;
+    const markSeen = () => {
+      if (closing) return; closing = true;
+      change((s) => { s.gifts = (s.gifts || []).map((g) => (g.at === gift.at && g.to === me ? { ...g, seen: true } : g)); return ''; }).catch(() => {});
+    };
+    const card = h('div.w-catch.w-gift.mitos', { onclick: (e) => { if (e.target === card) { card.remove(); markSeen(); } } },
+      h('button.w-gift-x', { 'aria-label': 'Tutup', onclick: () => { card.remove(); markSeen(); } }, '✕'),
+      h('small', {}, `HADIAH DARI ${nameOf(gift.from).toUpperCase()}`),
       gift.fish ? art(gift.fish) : h('div.big', {}, gift.icon), h('b', {}, gift.name), gift.text ? h('p', {}, gift.text) : '',
-      h('button.primary', { onclick: () => run(async () => {
-        card.remove();
-        await change((s) => { s.gifts = (s.gifts || []).map((g) => (g.at === gift.at && g.to === me ? { ...g, seen: true } : g)); return ''; });
-      }) }, 'Terima 💕'));
+      h('button.primary', { onclick: () => { card.remove(); markSeen(); } }, 'Terima 💕'));
     root.append(card);
     sfx('hadiah');
     navigator.vibrate?.([100, 80, 100, 80, 250]);
+    // jaga-jaga: kalau gak disentuh sama sekali, ilang sendiri (gak nyangkut nutupin layar terus)
+    setTimeout(() => { if (card.isConnected) { card.remove(); markSeen(); } }, gift.text ? 20000 : 8000);
   }
 
   function sell() {
