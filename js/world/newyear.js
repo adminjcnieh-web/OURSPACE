@@ -18,7 +18,19 @@ function window_(now) {
   const gatherStart = at(y, 11, 31, 23, 30), midnight = at(y, 11, 31, 24, 0); // jam 24:00 31 Des == 00:00 1 Jan
   return { gatherStart, midnight, partyEnd: midnight + 20 * 60000 };
 }
+// jalan pintas buat tes kapan aja tanpa perlu ngubah jam HP atau nunggu tengah malam beneran:
+// buka websitenya pake "?nye=gather" (lihat NPC jalan & ngumpul) atau "?nye=party" (lihat kembang api + joget)
+function testOverride() {
+  if (typeof location === 'undefined') return null;
+  try {
+    const p = new URLSearchParams(location.search).get('nye');
+    return p === 'gather' || p === 'party' ? p : null;
+  } catch { return null; }
+}
 export function nyeInfo(now = Date.now()) {
+  const test = testOverride();
+  if (test === 'gather') return { active: true, party: false, t: 90, partyT: 0 }; // 90 detik: separuh lebih NPC udah nyampe, sisanya masih jalan
+  if (test === 'party') return { active: true, party: true, t: 1800, partyT: (now / 1000) % 600 }; // kembang api terus nyala selama dites
   const { gatherStart, midnight, partyEnd } = window_(now);
   if (now < gatherStart || now > partyEnd) return { active: false };
   return { active: true, party: now >= midnight, t: (now - gatherStart) / 1000, partyT: Math.max(0, (now - midnight) / 1000) };

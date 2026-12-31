@@ -4,7 +4,7 @@
 // pop-up ini bakal muncul terus walau sudah update (itu yang kemarin kejadian).
 import { h } from './utils.js';
 
-const VERSION = 37;
+const VERSION = 38;
 let box = null, later = false;
 
 async function refresh(button) {
