@@ -80,7 +80,7 @@ export function openWorld(place) {
       const p = s.data();
       if (!p) return;
       other.tx = p.x; other.tz = p.z; other.r = p.r; other.seen = p.at;
-      other.hold = p.h ? { id: p.h.id, kg: p.h.kg, pinned: true } : null;
+      other.hold = p.h ? { id: p.h.id, kg: p.h.kg, m: p.h.m || [], pinned: true } : null;
       if (!p.e) { other.emote = null; other.stamp = ''; }
       // pakai jam HP ini supaya animasi pasangan tetap jalan walau jam kedua HP beda
       const stamp = p.e && `${p.e.at}${p.e.k}${p.e.bite || ''}`;
@@ -433,7 +433,7 @@ export function openWorld(place) {
     if (!bite) { self.emote = null; note.textContent = 'Kecepetan, ikannya kabur'; sfx('lepas'); return; }
     const got = rollFish(power, phase === 'malam'), { fish, muts, price, kg } = got;
     animate('catch', { x: spot.x, z: spot.z, f: fish.id, m: muts });
-    self.hold = { id: fish.id, kg, until: Date.now() + 3200 }; sentAt = 0; sent = '';
+    self.hold = { id: fish.id, kg, m: muts, until: Date.now() + 3200 }; sentAt = 0; sent = '';
     setTimeout(() => { if (!closed) showCatch(got); }, 1400); // lihat ikannya terbang dulu
     run(() => change((s) => {
       const old = s.dex?.[fish.id] || { n: 0, kg: 0, muts: [] };
@@ -459,7 +459,7 @@ export function openWorld(place) {
 
   function toggleHold(fish, d) {
     const already = self.hold?.pinned && self.hold.id === fish.id;
-    self.hold = already ? null : { id: fish.id, kg: d.kg, pinned: true };
+    self.hold = already ? null : { id: fish.id, kg: d.kg, m: d.muts || [], pinned: true };
     sentAt = 0; sent = '';
     sfx(already ? 'lepas' : 'ikan');
     navigator.vibrate?.(already ? 20 : 50);
@@ -482,7 +482,7 @@ export function openWorld(place) {
   function fishBook() {
     const dex = state.dex || {}, now = season();
     const cards = FISH.map((fish) => {
-      const d = dex[fish.id], art = h('div.art'); art.innerHTML = fishSVG(fish, d?.muts.includes('pelangi') ? ['pelangi'] : [], !d);
+      const d = dex[fish.id], art = h('div.art'); art.innerHTML = fishSVG(fish, d?.muts || [], !d);
       return h('div.dex', {}, art, h('b', {}, d ? fish.name : '???'), h('small', {}, `1 dari ${fish.odds.toLocaleString('id')}`),
         d ? h('small', {}, `×${d.n} · ${d.kg} kg ${d.muts.map((m) => MUTS[m][3]).join('')}`) : '');
     });
@@ -497,7 +497,7 @@ export function openWorld(place) {
     if (bagSort === 'berat') mine = [...mine].sort((a, b) => dex[b.id].kg - dex[a.id].kg);
     const isHeld = (fish) => self.hold?.pinned && self.hold.id === fish.id;
     const card = (fish) => {
-      const d = dex[fish.id], art = h('div.art'); art.innerHTML = fishSVG(fish, d.muts.includes('pelangi') ? ['pelangi'] : []);
+      const d = dex[fish.id], art = h('div.art'); art.innerHTML = fishSVG(fish, d.muts || []);
       const held = isHeld(fish);
       return h('div.dex', { class: `${rankOf(fish)}${held ? ' held' : ''}`, onclick: () => { toggleHold(fish, d); m.close(); } },
         art, h('b', {}, fish.name), h('small', {}, `${d.kg} kg`), h('small', {}, `×${d.n} ${d.muts.map((mm) => MUTS[mm][3]).join('')}${held ? ' · 🖐️' : ''}`));
@@ -611,7 +611,7 @@ export function openWorld(place) {
     const spot = `${self.x.toFixed(1)},${self.z.toFixed(1)}`;
     if ((spot !== sent && now - sentAt > 700) || now - sentAt > 20000) {
       sent = spot; sentAt = now;
-      setDoc(posRef(me), { x: +self.x.toFixed(2), z: +self.z.toFixed(2), r: +self.r.toFixed(2), at: Date.now(), ...(self.emote && { e: self.emote }), ...(self.hold?.pinned && { h: { id: self.hold.id, kg: self.hold.kg } }) }).catch(() => {});
+      setDoc(posRef(me), { x: +self.x.toFixed(2), z: +self.z.toFixed(2), r: +self.r.toFixed(2), at: Date.now(), ...(self.emote && { e: self.emote }), ...(self.hold?.pinned && { h: { id: self.hold.id, kg: self.hold.kg, m: self.hold.m || [] } }) }).catch(() => {});
     }
     const online = Date.now() - other.seen < 45000;
     if (online && other.tx !== null) {
