@@ -24,6 +24,7 @@ import { createSky } from './stargaze.js';
 import { startTalk } from './talk.js';
 import { worldBoxes, avatarBoxes, sitBoxes, lookNumber, heart, LIGHTS, phaseOf, FOUNTAIN, SPOTS, POND, FURNITURE, LOOKS } from './scene.js';
 import { coastBoxes, heldFishBoxes, dolphinNear, dolphinAt } from './coast.js';
+import { nyeNPCs, fireworksBoxes } from './newyear.js';
 
 const GATE = [20, 52]; // gerbang balap di pantai
 const FLOWERS = ['🌷 Tulip', '🌻 Matahari', '💐 Lavender', '🌹 Mawar', '🌸 Sakura', '🤍 Melati', '🪻 Anggrek'];
@@ -444,6 +445,13 @@ export function openWorld(place) {
     }));
   }
   const rankOf = (fish) => (fish.odds >= 10000 ? 'mitos' : fish.odds >= 500 ? 'legenda' : fish.odds >= 60 ? 'langka' : 'biasa');
+  // Tas = ikan yang BENERAN masih ada (belum dijual), bukan catatan permanen — begitu kejual/abis, ilang dari sini.
+  // (Buku Ikan tetap pakai state.dex: itu memang ensiklopedia permanen, beda tujuan sama Tas.)
+  const ownedDex = () => (state.fish || []).reduce((acc, f) => {
+    const o = acc[f.id] || { n: 0, kg: 0, muts: [] };
+    acc[f.id] = { n: o.n + 1, kg: Math.max(o.kg, f.kg), muts: [...new Set([...o.muts, ...(f.m || [])])] };
+    return acc;
+  }, {});
   function showCatch({ fish, muts, price, kg }) {
     root.querySelector('.w-catch:not(.w-gift)')?.remove();
     const rank = rankOf(fish);
@@ -492,7 +500,7 @@ export function openWorld(place) {
   // 🎒 Tas: cuma yang BENERAN kita punya — ikan hasil tangkapan (bisa dipegang) + barang (bisa dibuang).
   // Kartu dikasih warna sesuai rarity, bisa dicari/diurutin, + hotbar 1-5 buat ganti pegangan cepat tanpa buka Tas.
   function bag() {
-    const items = Object.entries(state.bag), dex = state.dex || {};
+    const items = Object.entries(state.bag), dex = ownedDex(), total = (state.fish || []).length;
     let mine = FISH.filter((fish) => dex[fish.id] && fish.name.toLowerCase().includes(bagQuery.toLowerCase()));
     if (bagSort === 'berat') mine = [...mine].sort((a, b) => dex[b.id].kg - dex[a.id].kg);
     const isHeld = (fish) => self.hold?.pinned && self.hold.id === fish.id;
@@ -508,7 +516,7 @@ export function openWorld(place) {
         h('button', { class: bagSort === 'berat' ? 'on' : '', onclick: () => { bagSort = 'berat'; m.close(); bag(); } }, 'Berat'),
         h('button', { class: bagSort === 'semua' ? 'on' : '', onclick: () => { bagSort = 'semua'; m.close(); bag(); } }, 'Semua'),
         h('input', { placeholder: 'pencarian', value: bagQuery, oninput: (e) => { bagQuery = e.target.value; }, onchange: () => { m.close(); bag(); } })),
-      h('p.muted', {}, mine.length ? `Ikan: ${Object.keys(dex).length}/${FISH.length} · pencet ikan buat pegang/taruh` : 'Belum ada ikan yang ditangkap'),
+      h('p.muted', {}, total ? `Ikan di tas: ${total} ekor · pencet ikan buat pegang/taruh · kejual/abis = ilang dari sini` : 'Tas ikan kosong. Mancing atau cek 🐟 Lapak kalau abis dijual semua'),
       h('div.dex-grid', {}, cards),
       items.length ? h('div.bag-items', {}, items.map(([name, n]) => h('p', {}, h('span', {}, `${name} × ${n}`),
         h('button.bag-del', {
@@ -521,12 +529,14 @@ export function openWorld(place) {
             m.close(); bag(); // buka ulang biar daftarnya langsung ke-update
           }),
         }, '🗑️')))) : '',
-      h('button.menu-link', { onclick: () => { m.close(); fishBook(); } }, `📖 Lihat Buku Ikan (ensiklopedia) · ${Object.keys(dex).length}/${FISH.length}`)));
+      h('button.menu-link', { onclick: () => { m.close(); fishBook(); } }, `📖 Lihat Buku Ikan (ensiklopedia) · ${Object.keys(state.dex || {}).length}/${FISH.length}`)));
   }
   // hotbar 1-5 di bawah layar (selalu kelihatan selagi main, gak perlu buka Tas): ganti ikan yang dipegang sekali pencet
+  // juga ngelepas pegangan otomatis kalau ikan yang lagi dipegang itu udah kejual/abis duluan
   function refreshHotbar() {
     root.querySelector('.w-hotbar')?.remove();
-    const dex = state.dex || {};
+    const dex = ownedDex();
+    if (self.hold?.pinned && !dex[self.hold.id]) self.hold = null;
     let mine = FISH.filter((fish) => dex[fish.id]);
     if (bagSort === 'berat') mine = [...mine].sort((a, b) => dex[b.id].kg - dex[a.id].kg);
     const slots = mine.slice(0, 5);
@@ -649,7 +659,7 @@ export function openWorld(place) {
     door += ((atDoor ? 1 : 0) - door) * Math.min(1, dt * 6);
     // hanya gambar yang dekat pemain supaya tetap ringan (benda besar selalu digambar)
     const night = phase === 'malam';
-    let boxes = [...worldBoxes(state, now, night, focus), ...landBoxes(now, night), ...houseBoxes(hidden, eye, door, night), ...parkBoxes(now), ...startPost(), ...fairBoxes(now, night, [self, ...(online ? [other] : [])].some((a) => a.emote?.swing)), ...bagBoxes(hitAt, now), ...mountainBoxes(now, night, focus), ...coastBoxes(now, focus), ...heldFishBoxes(self, heightAt(self.x, self.z), now), ...(online ? heldFishBoxes(other, heightAt(other.x, other.z), now) : [])]
+    let boxes = [...worldBoxes(state, now, night, focus), ...landBoxes(now, night), ...houseBoxes(hidden, eye, door, night), ...parkBoxes(now), ...startPost(), ...fairBoxes(now, night, [self, ...(online ? [other] : [])].some((a) => a.emote?.swing)), ...bagBoxes(hitAt, now), ...mountainBoxes(now, night, focus), ...coastBoxes(now, focus), ...heldFishBoxes(self, heightAt(self.x, self.z), now), ...(online ? heldFishBoxes(other, heightAt(other.x, other.z), now) : []), ...fireworksBoxes(now)]
       .filter((b) => b[1] > 7 || b[3] > 8 || b[5] > 8 || Math.hypot(b[0] - focus.x, b[2] - focus.z) < 36)
       .filter((b) => !blocksView(b, eye, focus)).concat(farBoxes(focus, night));
     const at_ = (list, x, z) => { const y = heightAt(x, z); return y ? list.map((b) => [b[0], b[1] + y, ...b.slice(2)]) : list; };
@@ -686,6 +696,8 @@ export function openWorld(place) {
     const kid = khaiId(state), kl = state.look[kid], kTwo = S.room.memberIds[1] === kid;
     const statues = khaiSpots().map((p) => (khaiShown(p) && Math.hypot(p.x - focus.x, p.z - focus.z) < 40 ? p : null));
     for (const p of statues) if (p) boxes.push(...at_(sitBoxes({ x: p.x, z: p.z, r: p.r }, kl, kTwo, now, p.seat), p.x, p.z));
+    // warga tahun baru: jalan ke puncak kemah & ngumpul mulai 23:30, joget pas lewat tengah malam
+    for (const npc of nyeNPCs(now, focus)) boxes.push(...at_(avatarBoxes(npc.a, npc.look, false, now), npc.a.x, npc.a.z));
     // yang tidur tetap kelihatan di kasur, walaupun sedang tidak membuka dunia
     const rest = (id, isSecond) => boxes.push(...sleepBoxes(isSecond, lookNumber(state.look[id], 'shirt', Number(isSecond)), lookNumber(state.look[id], 'hair', Number(isSecond)), state.furn.bed, now));
     if (bed) rest(me, second); else person(self, state.look[me], second);
